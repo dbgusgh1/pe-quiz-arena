@@ -4,7 +4,7 @@
 - 데이터 서버: Google Apps Script `Code.gs` (구글시트 읽기·저장)
 - 서버 주소는 `index.html` 맨 위 `CONFIG.apiUrl` 한 곳에만 적습니다. 비어 있으면 데모 모드로 열립니다.
 - Code.gs를 고친 뒤에는 Apps Script에서 **배포 관리 → 수정 → 새 버전**으로 다시 배포해야 반영됩니다.
-- Claude로 수정할 때 참고하는 안내서는 [`CLAUDE.md`](CLAUDE.md) 입니다.
+- Claude로 수정할 때 참고하는 안내서는 [`CLAUDE.md`](CLAUDE.md), 현재 상태와 남은 할 일은 [`HANDOFF.md`](HANDOFF.md) 입니다.
 
 ## Code.gs 를 처음 설치할 때
 
