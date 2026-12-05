@@ -1673,7 +1673,7 @@ regGame('shooter', {
     function ring(x, y, n, sp, off) { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + off; eb.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 6 }); } }
     function spawnEnemy(fromSplit) {
       const WV = WAVES[(stage - 1) % WAVES.length];
-      const r = Math.random(), sc = 1 + (stage - 1) * 0.6;   // 체력: 스테이지마다 +60%
+      const r = Math.random(), sc = (1 + (stage - 1) * 0.6) * 0.8;   // 체력: 스테이지마다 +60%, 일반 적 전체 -20% (보스는 그대로)
       const shooterP = Math.min(0.4, 0.25 + stage * 0.03), bigP = Math.min(0.18, 0.1 + stage * 0.012);
       const diverP = WV.diver ? Math.min(0.18, 0.06 + stage * 0.015) : 0, splitP = WV.split ? Math.min(0.14, 0.04 + stage * 0.012) : 0;
       let e;
@@ -1692,7 +1692,10 @@ regGame('shooter', {
       kills++; score += Math.round(e.maxHp); SFX.hit(); fx.burst(e.x, e.y, '#ffcc33', 10);
       if (e.type === 'split') [-1, 1].forEach(s => { const c = spawnEnemy(true); c.x = e.x + s * 20; c.y = e.y; });
       const drop = 0.07 + st.luck;
-      if (Math.random() < drop) items.push({ x: e.x, y: e.y, k: Math.random() < 0.5 ? 'P' : (Math.random() < 0.6 ? 'H' : 'B'), t: 0 });
+      const bombP = drop * 0.2 * (e.type === 'big' || e.type === 'split' ? 3 : 1);   // 폭탄: 체력 큰 비행선은 3배
+      const rr = Math.random();
+      if (rr < bombP) items.push({ x: e.x, y: e.y, k: 'B', t: 0 });
+      else if (rr < bombP + drop * 0.8) items.push({ x: e.x, y: e.y, k: Math.random() < 0.625 ? 'P' : 'H', t: 0 });
     }
     function spawnBoss() {
       const b = BOSSES[(stage - 1) % BOSSES.length];
