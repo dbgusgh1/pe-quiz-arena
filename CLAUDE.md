@@ -78,6 +78,7 @@ node --check /tmp/idx.js && cp Code.gs /tmp/Code.js && node --check /tmp/Code.js
 ## 6. 버전 기록
 
 - **v7 (헬시 로드: 진화 10단계·퇴화·버그 수정)** — 화면(`index.html`)은 v7 + GitHub Pages 연결 방식. 서버(`Code.gs`)는 v7 + API 연결부(`doGet`/`doPost`/`apiTable_`).
+- **v8.3** — 디펜스(td): 웨이브 6→8(`WAVES`), 퀴즈 골드 1.5배(웨이브 사이 `goldQuiz`의 `per`, 스테이지 사이 80→120).
 - **v8.2** — 비행기(shooter): 보스 아닌 적 체력 -20%(`spawnEnemy`의 `sc`), 큰 비행선(big·split) 폭탄 드랍 3배(`killEnemy`의 `bombP`). 보스·보스 졸개는 그대로.
 - **v8.1** — v8 합칠 때 로비 아이콘을 `assets/ui/icons.webp`로 분리(첫 접속 압축 437→262KB), 땅따먹기 못 차지한 땅 덮개를 진하게(81%→95%)·내 땅 테두리 선명하게.
 - **v8 디자인** — 화면(`index.html`)과 그림 폴더(`assets/`)만 변경, 서버는 그대로. 스티커 보드 디자인, 3D 그림, ChatGPT 그림 5개 게임(배구·비행기·카트·땅따먹기·디펜스), 땅따먹기 조이스틱 8방향, 랙 줄이기. 자세한 내용은 `HANDOFF.md` 2번.

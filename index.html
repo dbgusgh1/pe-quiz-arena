@@ -1816,7 +1816,7 @@ regGame('shooter', {
  * ========================================================= */
 regGame('td', {
   name: '건강 요새 지키기', icon: '🏰', kind: 'main', tag: '메인',
-  desc: '나쁜 습관 몬스터를 막아라! 화면 전체를 쓰는 넓은 맵, 퀴즈 정답 5개마다 히든 타워 해금(꿀잠→브로콜리→줄넘기→우유→요가→햇빛), 타워를 누르면 진화·판매, 6웨이브마다 보스. 8스테이지를 다 막으면 완주',
+  desc: '나쁜 습관 몬스터를 막아라! 화면 전체를 쓰는 넓은 맵, 퀴즈 정답 5개마다 히든 타워 해금(꿀잠→브로콜리→줄넘기→우유→요가→햇빛), 타워를 누르면 진화·판매, 8웨이브마다 보스. 8스테이지를 다 막으면 완주',
   create() {
     // 맵: 가로 화면(태블릿)은 12×7, 세로 화면(스마트폰)은 8×12 로 화면 전체를 씀
     let COLS = 12, ROWS = 7, PATHS;
@@ -1853,7 +1853,7 @@ regGame('td', {
     let W, H, ts, ox, oy, path, cells, towers = [], enemies = [], shots = [];
     let stage = 1, cleared = 0, wave = 0, gold = 130 + Math.round(st.luck * 400), lives = 18 + st.hp, maxLives = 18 + st.hp, zaps = [], goldFx = [];
     let sel = 'vit', state = 'build', queue = [], spawnT = 0, speed = 1, score = 0, kills = 0, quizRight = 0, quizUsed = false, busy = false;
-    const WAVES = 6, MAX_STAGE = 8;
+    const WAVES = 8, MAX_STAGE = 8;   // v8.3: 웨이브 6→8
     let autoT = -1, popup = null;   // 다음 웨이브 자동 시작 카운트다운 / 타워 미니 팝업
     // 타워·몬스터 그림은 assets/td/ 에 따로 둠 (작은 그림 17장, 이 게임을 시작할 때 받음)
     const artURLs={"vit": "assets/td/t_vit.webp", "exe": "assets/td/t_exe.webp", "wat": "assets/td/t_wat.webp", "slp": "assets/td/t_slp.webp", "bro": "assets/td/t_bro.webp", "rope": "assets/td/t_rope.webp", "milk": "assets/td/t_milk.webp", "yoga": "assets/td/t_yoga.webp", "sun": "assets/td/t_sun.webp", "🍔": "assets/td/t_1f354.webp", "🍕": "assets/td/t_1f355.webp", "🍦": "assets/td/t_1f366.webp", "🍩": "assets/td/t_1f369.webp", "🌭": "assets/td/t_1f32d.webp", "🍫": "assets/td/t_1f36b.webp", "🍜": "assets/td/t_1f35c.webp", "🎂": "assets/td/t_1f382.webp"}, pictures={}, scaled=new Map();
@@ -1947,7 +1947,7 @@ regGame('td', {
     async function goldQuiz() {
       if (state === 'over' || quizUsed || busy) return;
       quizUsed = true; busy = true; refreshUI();
-      const per = 60 + stage * 15;
+      const per = Math.round((60 + stage * 15) * 1.5);   // v8.3: 퀴즈 골드 1.5배
       const r = await Quiz.ask(2, { ctx: '타워디펜스', title: `체육 퀴즈 · 1문제당 ${per}골드 (퀴즈 푸는 동안 게임은 멈춰요)` });
       busy = false;
       const g = r.correct * per;
@@ -2218,11 +2218,11 @@ regGame('td', {
         const r = await stageQuiz('타워디펜스', stage + 1, 3);
         busy = false;
         stage++; wave = 0;
-        addGold(r.correct * 80, '퀴즈 보너스');
+        addGold(r.correct * 120, '퀴즈 보너스');   // v8.3: 80→120 (1.5배)
         addRight(r.correct);
         lives = Math.min(maxLives, lives + 4);
         buildPath();
-        bn.show(`STAGE ${stage}`, `퀴즈 보너스 💰${r.correct * 80} · 8초 뒤 자동 시작`, 2);
+        bn.show(`STAGE ${stage}`, `퀴즈 보너스 💰${r.correct * 120} · 8초 뒤 자동 시작`, 2);
         autoT = 8;
       } else { bn.show('웨이브 클리어!', `💰+${wb} · 5초 뒤 다음 웨이브`, 1.6); autoT = 5; }
       refreshUI();
