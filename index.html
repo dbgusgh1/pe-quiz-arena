@@ -1843,7 +1843,7 @@ regGame('td', {
       rope: { nm: '줄넘기', ic: '🪢', cost: 300, rng: 2.3, rate: 1.1, dmg: 16, chain: 3, col: '#ffe14d', need: 15, ds: '번개처럼 최대 3마리 연쇄 공격' },
       milk: { nm: '우유', ic: '🥛', cost: 350, rng: 3.4, rate: 2.0, dmg: 70, pierceArmor: true, col: '#ffffff', need: 20, ds: '사거리 김 · 강한 한 방 · 방패 무시' },
       yoga: { nm: '요가', ic: '🧘', cost: 400, rng: 1.6, rate: 99, dmg: 0, aura: 0.25, col: '#ff9bff', need: 25, ds: '공격 안 함 · 주변 타워 공격속도 +25%' },
-      sun: { nm: '햇빛', ic: '☀️', cost: 450, rng: 2.2, rate: 1.6, dmg: 22, pulse: true, col: '#ffcc33', need: 30, ds: '사거리 안 모든 적에게 동시 피해' }
+      sun: { nm: '햇빛', ic: '☀️', cost: 450, rng: 4.4, rate: 1.6, dmg: 44, pulse: true, col: '#ffcc33', need: 30, ds: '넓은 사거리 안 모든 적에게 동시 강한 피해 (최종 히든 타워)' }   // v8.4.1: 범위·공격 2배
     };
     const locked = k => (TW[k].need || 0) > quizRight;
     /** 골드 증감은 모두 여기로 → 오른쪽 위 💰 카운터에 즉시 +N/-N 표시 */
