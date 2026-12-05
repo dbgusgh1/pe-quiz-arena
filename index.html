@@ -1649,8 +1649,8 @@ regGame('shooter', {
       });
     }
     function nearest(b) { let best = null, bd = 1e9; enemies.forEach(e => { const d = dist(b.x, b.y, e.x, e.y); if (d < bd) { bd = d; best = e; } }); return best; }
-    /** 무기 전체 화력 배율: 1단계 1.0 → 20단계 약 2.9 (단계마다 +10%씩 아주 조금) */
-    function wpow() { return 1 + (wl - 1) * 0.1; }
+    /** 무기 전체 화력 배율: 1단계 1.0 → 20단계 약 3.5 (v8.4: 단계마다 +13%) */
+    function wpow() { return 1 + (wl - 1) * 0.13; }
     /**
      * 무기 20단계
      *  1 단발 · 2 쌍발 · 3~4 3갈래 부채꼴 · 5~7 4갈래 · 8 관통 레이저 추가 · 9~10 5갈래
@@ -1695,7 +1695,8 @@ regGame('shooter', {
       const bombP = drop * 0.2 * (e.type === 'big' || e.type === 'split' ? 3 : 1);   // 폭탄: 체력 큰 비행선은 3배
       const rr = Math.random();
       if (rr < bombP) items.push({ x: e.x, y: e.y, k: 'B', t: 0 });
-      else if (rr < bombP + drop * 0.8) items.push({ x: e.x, y: e.y, k: Math.random() < 0.625 ? 'P' : 'H', t: 0 });
+      else if (rr < bombP + drop * 1.0) items.push({ x: e.x, y: e.y, k: 'P', t: 0 });   // v8.4: 무기 아이템 드랍 2배 (0.5→1.0)
+      else if (rr < bombP + drop * 1.3) items.push({ x: e.x, y: e.y, k: 'H', t: 0 });
     }
     function spawnBoss() {
       const b = BOSSES[(stage - 1) % BOSSES.length];
