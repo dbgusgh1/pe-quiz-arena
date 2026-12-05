@@ -1841,9 +1841,9 @@ regGame('td', {
       slp: { nm: '꿀잠', ic: '🌙', cost: 200, rng: 2.6, rate: 1.5, dmg: 30, stun: 0.15, col: '#a66bff', need: 5, ds: '강공격 + 가끔 잠재우기(기절)' },
       bro: { nm: '브로콜리', ic: '🥦', cost: 250, rng: 2.4, rate: 1.0, dmg: 8, poison: 3, col: '#5dff8a', need: 10, ds: '맞은 적에게 3초 동안 독 피해(방패 무시)' },
       rope: { nm: '줄넘기', ic: '🪢', cost: 300, rng: 2.3, rate: 1.1, dmg: 16, chain: 3, col: '#ffe14d', need: 15, ds: '번개처럼 최대 3마리 연쇄 공격' },
-      milk: { nm: '우유', ic: '🥛', cost: 350, rng: 3.4, rate: 2.0, dmg: 70, pierceArmor: true, col: '#ffffff', need: 20, ds: '사거리 김 · 강한 한 방 · 방패 무시' },
-      yoga: { nm: '요가', ic: '🧘', cost: 400, rng: 1.6, rate: 99, dmg: 0, aura: 0.25, col: '#ff9bff', need: 25, ds: '공격 안 함 · 주변 타워 공격속도 +25%' },
-      sun: { nm: '햇빛', ic: '☀️', cost: 450, rng: 4.4, rate: 1.6, dmg: 44, pulse: true, col: '#ffcc33', need: 30, ds: '넓은 사거리 안 모든 적에게 동시 강한 피해 (최종 히든 타워)' }   // v8.4.1: 범위·공격 2배
+      milk: { nm: '우유', ic: '🥛', cost: 350, rng: 3.4, rate: 2.0, dmg: 75, pierceArmor: true, col: '#ffffff', need: 20, ds: '사거리 김 · 강한 한 방 · 방패 무시' },
+      yoga: { nm: '요가', ic: '🧘', cost: 400, rng: 1.6, rate: 2.0, dmg: 60, aura: 0.4, col: '#ff9bff', need: 25, ds: '직접 공격 + 주변 타워 공격속도 +40%' },
+      sun: { nm: '햇빛', ic: '☀️', cost: 450, rng: 2.5, rate: 1.6, dmg: 40, pulse: true, col: '#ffcc33', need: 30, ds: '넓은 사거리 안 모든 적에게 동시 강한 피해 (최종 히든 타워)' }   // v8.4.1: 범위·공격 2배
     };
     const locked = k => (TW[k].need || 0) > quizRight;
     /** 골드 증감은 모두 여기로 → 오른쪽 위 💰 카운터에 즉시 +N/-N 표시 */
@@ -2051,7 +2051,7 @@ regGame('td', {
         // 타워
         towers.forEach(t => {
           const d = TW[t.k];
-          if (d.aura) return;
+          if (!d.dmg) return;   // v8.6: 요가도 직접 공격 (공격력 0인 타워만 건너뜀)
           const boost = towers.some(o => o !== t && TW[o.k].aura && dist(cx(o.c), cy(o.r), cx(t.c), cy(t.r)) <= (TW[o.k].rng + (o.lv - 1) * 0.3) * ts) ? 1 + TW.yoga.aura : 1;
           t.cd -= dt * boost;
           if (t.cd > 0) return;
@@ -2195,7 +2195,7 @@ regGame('td', {
         const label = b.k === 'up' ? (pr.canUp ? `⬆ 진화 💰${pr.up}` : '최대 진화') : `판매 +${pr.sell}`;
         T(g, label, b.x + b.w / 2, b.y + b.h / 2, Math.max(12, Math.min(15, b.w / 7)), dis ? '#9aa6d6' : '#fff');
       });
-      T(g, `${d.ic} ${d.nm} Lv.${t.lv} · ${d.aura ? '주변 공속 +25%' : '공격 ' + Math.round(d.dmg * Math.pow(1.55, t.lv - 1) * st.atk)}`, pr.btns[0].x + (pr.btns[0].w * 2 + 6) / 2, pr.btns[0].y - 12, 13, '#fff');
+      T(g, `${d.ic} ${d.nm} Lv.${t.lv} · ${d.aura ? '공격 ' + Math.round(d.dmg * Math.pow(1.55, t.lv - 1) * st.atk) + ' · 주변 공속 +' + Math.round(d.aura * 100) + '%' : '공격 ' + Math.round(d.dmg * Math.pow(1.55, t.lv - 1) * st.atk)}`, pr.btns[0].x + (pr.btns[0].w * 2 + 6) / 2, pr.btns[0].y - 12, 13, '#fff');
     }
     async function waveDone() {
       state = 'build'; quizUsed = false;

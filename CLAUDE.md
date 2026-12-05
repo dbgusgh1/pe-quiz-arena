@@ -78,7 +78,7 @@ node --check /tmp/idx.js && cp Code.gs /tmp/Code.js && node --check /tmp/Code.js
 ## 6. 버전 기록
 
 - **v7 (헬시 로드: 진화 10단계·퇴화·버그 수정)** — 화면(`index.html`)은 v7 + GitHub Pages 연결 방식. 서버(`Code.gs`)는 v7 + API 연결부(`doGet`/`doPost`/`apiTable_`).
-- **v8.5** — 디펜스(td): 히든 타워 햇빛(`TW.sun`) 범위 2.2→4.4칸, 공격 22→44.
+- **v8.6** — 디펜스(td) 타워: 우유 공격 70→75, 요가 직접 공격(60, 2초마다)+주변 공속 +25%→+40%, 햇빛 범위 2.5칸·공격 40. (v8.5의 햇빛 4.4칸·44는 되돌림)
 - **v8.4** — 비행기(shooter): 무기 단계당 화력 +10%→+13%(`wpow`, 20단계 2.9→3.47배), 무기 아이템(P) 드랍 2배(`killEnemy`, 처치당 행운0 기준 3.5%→7%).
 - **v8.3** — 디펜스(td): 웨이브 6→8(`WAVES`), 퀴즈 골드 1.5배(웨이브 사이 `goldQuiz`의 `per`, 스테이지 사이 80→120).
 - **v8.2** — 비행기(shooter): 보스 아닌 적 체력 -20%(`spawnEnemy`의 `sc`), 큰 비행선(big·split) 폭탄 드랍 3배(`killEnemy`의 `bombP`). 보스·보스 졸개는 그대로.
