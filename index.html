@@ -9087,7 +9087,7 @@ regGame('platform', {
     }
     function refreshAtk() { const a = $('#pfAtk'); if (!a) return; a.innerHTML = weapon === 0 ? '🔒' : WPN[weapon].ic; a.style.opacity = weapon ? '.9' : '.4'; }
     function jumpPress() {
-      if (P.dead || busy || phase !== 'play') return;
+      if (!P || P.dead || busy || phase !== 'play') return;
       if (P.on || P.coyote > 0) { P.vy = -hero.jump * (protein ? 1 + protein * 0.02 : 1); P.on = false; P.coyote = 0; jumpHeld = 0.26; airJumps = 0; SFX.tap(); beep(520, .06, 'square', .04); }
       else if (airJumps < maxAir()) {   // 🐰🦁 2단 점프 / 🦅 공중 점프 2번
         airJumps++; P.vy = -13.5; jumpHeld = 0.15; SFX.up();
