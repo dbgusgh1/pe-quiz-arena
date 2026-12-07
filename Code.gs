@@ -140,7 +140,8 @@ function apiTable_() {
     teacherLogin: teacherLogin, tDashboard: tDashboard, tSetOpenGames: tSetOpenGames, tSetNotice: tSetNotice, tSetMode: tSetMode,
     tRefreshQuiz: tRefreshQuiz, tStartEvent: tStartEvent, tEndEvent: tEndEvent, tGiveTeamTP: tGiveTeamTP, tGiveStudent: tGiveStudent,
     tMoveTeam: tMoveTeam, tResetClass: tResetClass, tResetQuizUsage: tResetQuizUsage, tResetTeamPick: tResetTeamPick, tNewSeason: tNewSeason,
-    getThemeQuizzes: getThemeQuizzes, submitThemeQuiz: submitThemeQuiz, getQuizHall: getQuizHall   // 🧠 퀴즈 모드 (v9)
+    getThemeQuizzes: getThemeQuizzes, submitThemeQuiz: submitThemeQuiz, getQuizHall: getQuizHall,   // 🧠 퀴즈 모드 (v9)
+    startGame: startGame   // ⏱️ v11 플레이 시간
   };
 }
 function apiJson_(obj) {
@@ -199,7 +200,13 @@ function setup() {
     ['학급이름', '우리반', '화면 상단 표시'],
     ['이벤트사용문제', '', '(자동) 전체 퀴즈 이벤트에 이미 나온 문제'],
     ['땅따먹기이미지', '', '땅따먹기 스테이지 배경 사진 주소(구글 드라이브 공유 링크 가능)를 쉼표로 구분. 비우면 기본 그림'],
-    ['리듬곡', '', '리듬 챌린지에 넣을 MR: 한 줄에 "제목|구글드라이브 링크|BPM|시작오프셋(초)" (여러 곡은 줄바꿈 또는 ; 로 구분)']
+    ['리듬곡', '', '리듬 챌린지에 넣을 MR: 한 줄에 "제목|구글드라이브 링크|BPM|시작오프셋(초)" (여러 곡은 줄바꿈 또는 ; 로 구분)'],
+    ['게임당분', '15', '(v11) 한 게임을 하루에 이 시간(분)까지만 TP를 줌. 넘으면 "다른 게임으로 넘어가세요" 안내'],
+    ['하루최대분', '60', '(v11) 하루 게임 시간(분)이 이걸 넘으면 그날은 접속 차단. 0 = 차단 안 함'],
+    ['메인분당TP', '6', '(v11) 메인게임: 실력(스테이지)대로 주되 1분에 이만큼까지'],
+    ['긴게임분당TP', '4', '(v11) 오목·체스·윷놀이: 실제로 한 시간 1분마다 (+이기면 5)'],
+    ['미니분당TP', '3', '(v11) 미니게임: 실제로 한 시간 1분마다 (+잘하면 1~2)'],
+    ['원클릭분당TP', '2', '(v11) 원클릭게임: 실제로 한 시간 1분마다 (+잘하면 1)']
   ];
   if (!s) {
     s = ss.insertSheet(SH.SET);
@@ -585,6 +592,7 @@ function login(no, pw) {
   const find = d => { for (let i = 0; i < d.rows.length; i++) if (String(d.rows[i][C.NO]) === no) return d.rows[i]; return null; };
   const done = r => ({ ok: true, token: r[C.NO] + ':' + sign_(String(r[C.NO])), me: profile_(r), boot: bootInfo_(clsOf_(r[C.NO])) });
   let r = find(readStudentsCached());
+  if (r && dayBlocked_(r)) return { ok: false, blocked: true, msg: blockMsg_() };   // ⏱️ v11 하루 게임 시간 초과
   if (r) return done(r);
   const cls = clsOf_(no), n = Number(no.slice(3));
   if (!cls || n < 1 || n > 40) return { ok: false, msg: '학번 5자리로 입력하세요 (예: 1학년 1반 1번 → 10101)' };
@@ -634,6 +642,7 @@ function getState(token) {
   }
   return {
     me: profile_(me.row),
+    dayBlocked: dayBlocked_(me.row), blockMsg: dayBlocked_(me.row) ? blockMsg_() : '',   // ⏱️ v11
     notice: s['공지'] || '',
     openGames: String(s['열린게임'] || '').split(',').map(x => x.trim()).filter(String),
     team: tr ? { name: tr[TC.NAME], buff: num(tr[TC.BUFF]), raidLv: num(tr[TC.RLV], 1), raidHp: num(tr[TC.RHP]), raidMax: num(tr[TC.RMAX], 1) } : null,
@@ -1022,16 +1031,17 @@ function saveGame(token, r) {
   const me = authFresh_(token);
   const no = me.row[C.NO];
   const sec = clamp(num(r.sec), 0, 3600);
-  // TP 검증: 1판 상한, 플레이 시간 기반 상한(팀전은 초당 1, 나머지는 4초당 1), 하루 상한
-  let tp = clamp(Math.round(num(r.tp)), 0, g[2]);
-  const perSec = g[1] === 'team' ? 1 : 0.25;
-  tp = Math.min(tp, Math.floor(sec * perSec) + 3);
+  // v11 TP: 게임 종류별 '시간' 기준 (게임당 하루 15분까지만 TP, 하루 게임 60분 넘으면 접속 차단) — playtimeTp_ 참고
   let daily = jparse(me.row[C.DAILY], {});
   if (daily.d !== today_()) daily = { d: today_() };
-  const usedToday = num(daily[r.game]);
-  tp = Math.max(0, Math.min(tp, g[3] - usedToday));
-  daily[r.game] = usedToday + tp;
+  const pt = playtimeTp_(me.row[C.NO], g, r, daily);
+  let tp = pt.tp;
   me.row[C.DAILY] = JSON.stringify(daily);
+  if (r.quit) {   // 점수 없이 나가기: 시간만 기록
+    writeStudentRow(me.sheet, me.idx, me.row);
+    appendLogs_(SH.LOG, [[now_(), no, me.row[C.NAME], me.row[C.TEAM], g[0], 0, 0, 'X', 0, pt.playSec, 'quit']]);
+    return { ok: true, tp: 0, gem: 0, quit: true, time: pt.info, me: profile_(me.row) };
+  }
 
   const stage = jparse(me.row[C.STAGE], {});
   let newBest = false;
@@ -1046,11 +1056,88 @@ function saveGame(token, r) {
   if (g[1] === 'main' && r.cleared) gem = 1 + (st % 5 === 0 ? 2 : 0);
   me.row[C.GEM] = num(me.row[C.GEM]) + gem;
   writeStudentRow(me.sheet, me.idx, me.row);
-  appendLogs_(SH.LOG, [[now_(), no, me.row[C.NAME], me.row[C.TEAM], g[0], num(r.score), st, r.cleared ? 'O' : 'X', tp, sec, String(r.flag || '').slice(0, 60)]]);
+  appendLogs_(SH.LOG, [[now_(), no, me.row[C.NAME], me.row[C.TEAM], g[0], num(r.score), st, r.cleared ? 'O' : 'X', tp, pt.playSec, String(r.flag || '').slice(0, 60)]]);
 
   let mission = null;
   try { mission = checkTeamMission_(me.row[C.TEAM], no, clsOf_(no)); } catch (e) { }
-  return { ok: true, tp: tp, gem: gem, capped: usedToday + tp >= g[3], newBest: newBest, mission: mission, me: profile_(me.row) };
+  return { ok: true, tp: tp, gem: gem, capped: pt.info.capped, time: pt.info, newBest: newBest, mission: mission, me: profile_(me.row) };
+}
+
+/* ------------------------------------------------------------
+ *  ⏱️ v11 플레이 시간 규칙
+ *  - 한 게임을 하루 '게임당분'(15분)까지만 TP. 넘으면 TP 0 + 다른 게임 추천
+ *  - 하루 게임 시간 합계가 '하루최대분'(60분)을 넘으면 그날은 로그인·게임 시작 차단 (0 = 끔)
+ *  - 시간은 서버가 잼: 게임 시작(startGame) 때 캐시에 시작 시각을 적고, 끝(saveGame) 때 '지금 - 시작'보다
+ *    길게 인정하지 않음. 화면은 '실제로 조작한 시간'(10초 넘게 안 누르면 멈춤, 일시정지 제외)을 보냄
+ *  - TP: 메인 = 실력 TP를 '분당 6'로 상한 / 오목·체스·윷 = 분당 4 (+이기면 5) / 미니 = 분당 3 (+잘하면 1~2) /
+ *        원클릭 = 분당 2 (+잘하면 1) / 팀 레이드 = 예전처럼 데미지 기준(초당 1 상한)
+ *  - 하루 기록은 학생 '오늘TP'(DAILY) 칸 JSON 의 _tm(게임별 초)·_all(합계 초)
+ * ------------------------------------------------------------ */
+const LONG_GAMES = { omok: 1, chess: 1, yut: 1 };
+function setNum_(s, k, d) { const v = s[k]; return (v === '' || v === null || v === undefined || isNaN(Number(v))) ? d : Number(v); }
+function playLimits_() {
+  const s = getSettings();
+  return {
+    game: clamp(setNum_(s, '게임당분', 15), 1, 600) * 60,
+    day: clamp(setNum_(s, '하루최대분', 60), 0, 1440) * 60,
+    main: setNum_(s, '메인분당TP', 6), long: setNum_(s, '긴게임분당TP', 4), mini: setNum_(s, '미니분당TP', 3), one: setNum_(s, '원클릭분당TP', 2)
+  };
+}
+function gameKind_(id) { const g = GAMES[id]; return !g ? '' : LONG_GAMES[id] ? 'long' : g[1]; }
+function dayOf_(row) { const d = jparse(row[C.DAILY], {}); return d.d === today_() ? d : { d: today_() }; }
+function timeInfo_(daily, game, lim) {
+  const used = num((daily._tm || {})[game]), all = num(daily._all);
+  return {
+    gameLeft: Math.max(0, Math.round(lim.game - used)), perGame: lim.game,
+    dayLeft: lim.day > 0 ? Math.max(0, Math.round(lim.day - all)) : -1, dayMax: lim.day,
+    capped: used >= lim.game, blocked: lim.day > 0 && all >= lim.day,
+    played: Object.keys(daily._tm || {})
+  };
+}
+function dayBlocked_(row) { const lim = playLimits_(); return lim.day > 0 && num(dayOf_(row)._all) >= lim.day; }
+function blockMsg_() { return '⛔ 오늘 게임 시간 ' + Math.round(playLimits_().day / 60) + '분을 다 썼어요. 눈과 몸을 쉬고 내일 다시 만나요!'; }
+
+/** 게임 시작: 서버가 시작 시각을 기억 (캐시 6시간). 차단된 학생은 시작 불가 */
+function startGame(token, game) {
+  if (!GAMES[game]) return { ok: false, msg: '알 수 없는 게임' };
+  const me = authFresh_(token);
+  const lim = playLimits_(), daily = dayOf_(me.row), info = timeInfo_(daily, game, lim);
+  if (info.blocked) return { ok: false, blocked: true, msg: blockMsg_(), time: info };
+  const n = Utilities.getUuid().slice(0, 8);
+  cache().put('ses_' + me.row[C.NO], JSON.stringify({ g: game, t: Date.now(), n: n }), 21600);
+  return { ok: true, nonce: n, kind: gameKind_(game), time: info };
+}
+
+/** saveGame 안에서: 인정 시간 계산 → daily 갱신 → TP 계산 */
+function playtimeTp_(no, g, r, daily) {
+  const lim = playLimits_(), id = r.game, kind = gameKind_(id);
+  // 1) 인정 시간: 메인·팀은 게임 화면이 켜져 있던 시간(일시정지 제외), 나머지는 실제로 조작한 시간
+  let sec = (kind === 'main' || kind === 'team') ? num(r.wall, num(r.sec)) : (r.act === undefined ? num(r.sec) : num(r.act));
+  sec = clamp(sec, 0, 3600);
+  const key = 'ses_' + no, raw = cache().get(key);
+  let ses = null; try { ses = raw ? JSON.parse(raw) : null; } catch (e) { }
+  if (ses && ses.g === id && ses.n === String(r.nonce || '')) { sec = Math.min(sec, (Date.now() - num(ses.t)) / 1000 + 5); cache().remove(key); }
+  else sec = Math.min(sec, 180);   // 시작 기록이 없으면 3분까지만 인정
+  sec = Math.round(sec);
+  // 2) 하루 기록
+  daily._tm = daily._tm || {};
+  const used = num(daily._tm[id]);
+  const count = Math.max(0, Math.min(sec, lim.game - used));   // 15분 안쪽만 TP 계산에 씀
+  daily._tm[id] = used + sec;
+  daily._all = num(daily._all) + sec;
+  // 3) TP
+  const perf = clamp(Math.round(num(r.tp)), 0, g[2]);
+  let tp = 0;
+  if (!r.quit && count > 0) {
+    const m = count / 60;
+    if (kind === 'main') tp = Math.min(perf, Math.floor(m * lim.main) + 3);
+    else if (kind === 'team') tp = Math.min(perf, Math.floor(count) + 3);
+    else if (kind === 'long') tp = Math.floor(m * lim.long) + (perf >= 10 ? 5 : 0);
+    else if (kind === 'mini') tp = Math.floor(m * lim.mini) + (perf >= g[2] * 0.8 ? 2 : perf >= g[2] * 0.5 ? 1 : 0);
+    else tp = Math.floor(m * lim.one) + (perf >= 6 ? 1 : 0);
+    if (kind !== 'main' && kind !== 'team' && tp < 1 && count >= 20) tp = 1;   // 20초 넘게 하면 최소 1
+  }
+  return { tp: Math.max(0, tp), playSec: sec, info: timeInfo_(daily, id, lim) };
 }
 
 /** 팀 미션: 모둠원 (참여율 이상)이 오늘 1판 이상 플레이 → 팀 보너스. 참여 명단은 팀 시트 열에 저장 */

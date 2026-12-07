@@ -318,6 +318,8 @@ SOFTWARE
 #scrGame .hb:active{transform:translate(2px,2px);box-shadow:0 0 0 #1B1B1B}
 #scrGame #hudT{background:#fff;color:#1B1B1B;border:2.5px solid #1B1B1B;box-shadow:2px 2px 0 #1B1B1B;border-radius:999px;padding:5px 14px;font-family:'Jua','Noto Sans KR',sans-serif;font-weight:400;font-size:16px}
 #scrGame #hudT .fi,#gameUI .fi{width:1.2em;height:1.2em}
+#ptClock{margin-left:6px;background:#fff;color:#1B1B1B;border:2.5px solid #1B1B1B;border-radius:999px;padding:3px 10px;font:700 13px 'Jua','Noto Sans KR',sans-serif;white-space:nowrap}#ptClock.warn{background:#ffe066}#ptClock.over{background:#ddd;color:#777}#ptClock.hide{display:none}
+.ptRec{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px}.ptRec .btn{padding:8px 12px;font-size:15px}
 /* 조작 버튼: 이동=파랑, 점프·확인=연두, 공격·필살=주황/빨강 */
 #gameUI .btn{border:3px solid #1B1B1B;box-shadow:3px 3px 0 #1B1B1B;color:#fff}
 #gameUI .btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #1B1B1B}
@@ -538,6 +540,7 @@ SOFTWARE
   <div id="hud">
     <button class="hb" id="btnPause">⏸</button>
     <div id="hudT">-</div>
+    <div id="ptClock" class="hide"></div>
     <div class="sp" style="flex:1"></div>
     <button class="hb" id="btnFullG" title="전체화면">⛶</button>
   </div>
@@ -764,6 +767,8 @@ const Mock = (() => {
   let open = Object.keys(games), notice = '데모 모드입니다. 실제 사용은 구글 앱스 스크립트로 배포하세요!', mode = '합계';
   const events = {};
   const evDone = {}; const rooms = {}; const played = {};
+  const mday = st => { const td = new Date().toDateString(); if (!st.daily || st.daily.d !== td) st.daily = { d: td, _tm: {}, _all: 0 }; return st.daily; };
+  const mtime = (d, id) => { const used = d._tm[id] || 0; return { gameLeft: Math.max(0, 900 - used), perGame: 900, dayLeft: Math.max(0, 3600 - d._all), dayMax: 3600, capped: used >= 900, blocked: d._all >= 3600, played: Object.keys(d._tm) }; };
   const boot = () => { const g = {}; Object.keys(games).forEach(k => g[k] = { name: games[k][0], kind: games[k][1], cap: games[k][2], daily: games[k][3] }); return { className: '데모반', quizTime: 20, upgradeCost: 2, statMax: 20, games: g }; };
   const ranking = (cls) => {
     const list = teams.filter(t => t.cls === cls).map(t => { const m = studs.filter(s => s.cls === cls && s.team === t.name); const sum = m.reduce((a, s) => a + s.tp, 0); const base = mode === '평균' ? Math.round(sum / m.length) : sum; const mem = m.map(s => ({ no: s.no, name: s.name, tp: s.tp })).sort((a, b) => b.tp - a.tp); return { name: t.name, bonus: t.bonus, buff: t.buff, raidLv: t.raidLv, sum, total: base + t.bonus, members: mem, mvp: mem[0] ? mem[0].name : '-', played: (played[cls + t.name] || []).length }; }).sort((a, b) => b.total - a.total);
@@ -771,11 +776,20 @@ const Mock = (() => {
   };
   return {
     login(no, pw) { if (String(pw) !== '1234') return { ok: false, msg: '비밀번호가 틀렸어요 (데모: 1234)' }; let s = studs.find(x => String(x.no) === String(no)); if (!s && CLASSES.includes(clsOf(no)) && +String(no).slice(3) >= 1 && +String(no).slice(3) <= 40) { s = mkStud(no); studs.push(s); } return s ? { ok: true, token: tok(s), me: prof(s), boot: Object.assign(boot(), { className: clsLabel(s.cls) }) } : { ok: false, msg: '학번 5자리를 확인하세요 (예: 10101)' }; },
-    getState(t) { const s = who(t); s.seen = Date.now(); const tm = teamOf(s.cls, s.team); const event = events[s.cls]; let ev = null; if (event && event.active) ev = { id: event.id, questions: event.questions, endsAt: event.endsAt, secPerQ: event.secPerQ, done: !!evDone[event.id + '_' + s.no] }; return { me: prof(s), notice, openGames: open, team: { name: tm.name, buff: tm.buff, raidLv: tm.raidLv, raidHp: tm.raidHp, raidMax: tm.raidMax }, event: ev, lastEvent: event && !event.active ? event.result : null, boot: Object.assign(boot(), { className: clsLabel(s.cls) }) }; },
+    getState(t) { const s = who(t); s.seen = Date.now(); const tm = teamOf(s.cls, s.team); const event = events[s.cls]; let ev = null; if (event && event.active) ev = { id: event.id, questions: event.questions, endsAt: event.endsAt, secPerQ: event.secPerQ, done: !!evDone[event.id + '_' + s.no] }; return { me: prof(s), dayBlocked: mday(s)._all >= 3600, blockMsg: "⛔ 오늘 게임 시간 60분을 다 썼어요.", notice, openGames: open, team: { name: tm.name, buff: tm.buff, raidLv: tm.raidLv, raidHp: tm.raidHp, raidMax: tm.raidMax }, event: ev, lastEvent: event && !event.active ? event.result : null, boot: Object.assign(boot(), { className: clsLabel(s.cls) }) }; },
     getQuizzes(t, n, diff) { const s = who(t); let avail = Q.filter(q => s.used.indexOf(q.id) < 0).sort((a, b) => diff ? Math.abs(a.diff - diff) - Math.abs(b.diff - diff) : 0); let reset = false; const out = []; while (out.length < n) { if (!avail.length) { s.used = []; reset = true; avail = Q.filter(q => !out.includes(q)); if (!avail.length) break; } const best = diff ? avail.filter(q => Math.abs(q.diff - diff) === Math.abs(avail[0].diff - diff)) : avail; const q = best[ri(0, best.length - 1)]; avail.splice(avail.indexOf(q), 1); s.used.push(q.id); out.push(q); } return { ok: true, reset, quizzes: out.map(pack) }; },
     submitQuiz(t, res) { const s = who(t); let gem = 0, tp = 0, c = 0; res.forEach(x => { const q = Q.find(y => y.id === x.id); if (q && x.choice === q.choices[q.answer]) { c++; gem += q.diff + (x.ms < 5000 ? 1 : 0); tp++; } }); s.gem += gem; s.tp += tp; s.correct += c; s.solved += res.length; return { ok: true, gem, tp, correct: c, me: prof(s) }; },
     upgradeStat(t, k) { const s = who(t); const lv = s.stats[k]; const cost = 2 * (lv + 1); if (lv >= 20) return { ok: false, msg: '최대 레벨!' }; if (s.gem < cost) return { ok: false, msg: '강화석이 ' + (cost - s.gem) + '개 부족해요' }; s.gem -= cost; s.stats[k]++; return { ok: true, me: prof(s) }; },
-    saveGame(t, r) { const s = who(t); const g = games[r.game]; let tp = clamp(Math.round(r.tp || 0), 0, g[2]); tp = Math.min(tp, Math.floor((r.sec || 0) * (g[1] === 'team' ? 1 : 0.25)) + 3); s.tp += tp; let nb = false; if (g[1] === 'main' && r.cleared && (r.stage || 0) > (s.stage[r.game] || 0)) { s.stage[r.game] = r.stage; nb = true; } if (g[1] !== 'main' && (r.score || 0) > (s.stage[r.game] || 0)) { s.stage[r.game] = r.score; nb = true; } let gem = g[1] === 'main' && r.cleared ? 1 + (r.stage % 5 === 0 ? 2 : 0) : 0; s.gem += gem; const pk = s.cls + s.team; played[pk] = played[pk] || []; if (!played[pk].includes(s.no)) played[pk].push(s.no); return { ok: true, tp, gem, newBest: nb, mission: { played: played[pk].length, total: studs.filter(x => x.cls === s.cls && x.team === s.team).length, done: false }, me: prof(s) }; },
+    // ⏱️ v11: Code.gs playtimeTp_ 와 같은 규칙 (데모: 게임당 15분, 하루 60분, 메인 6·긴게임 4·미니 3·원클릭 2 TP/분)
+    startGame(t, id) { const s = who(t); const d = mday(s), info = mtime(d, id); if (info.blocked) return { ok: false, blocked: true, msg: '⛔ 오늘 게임 시간 60분을 다 썼어요. 눈과 몸을 쉬고 내일 다시 만나요!', time: info }; s.ses = { g: id, t: Date.now(), n: String(Math.random()).slice(2, 10) }; return { ok: true, nonce: s.ses.n, time: info }; },
+    saveGame(t, r) { const s = who(t); const g = games[r.game]; const kind = ({ omok: 1, chess: 1, yut: 1 })[r.game] ? 'long' : g[1]; const d = mday(s);
+      let sec = clamp(kind === 'main' || kind === 'team' ? (r.wall != null ? r.wall : r.sec || 0) : (r.act != null ? r.act : r.sec || 0), 0, 3600);
+      if (s.ses && s.ses.g === r.game && s.ses.n === r.nonce) { sec = Math.min(sec, (Date.now() - s.ses.t) / 1000 + 5); s.ses = null; } else sec = Math.min(sec, 180); sec = Math.round(sec);
+      const used = d._tm[r.game] || 0, cnt = Math.max(0, Math.min(sec, 900 - used)); d._tm[r.game] = used + sec; d._all += sec;
+      const perf = clamp(Math.round(r.tp || 0), 0, g[2]), m = cnt / 60; let tp = 0;
+      if (!r.quit && cnt > 0) { tp = kind === 'main' ? Math.min(perf, Math.floor(m * 6) + 3) : kind === 'team' ? Math.min(perf, cnt + 3) : kind === 'long' ? Math.floor(m * 4) + (perf >= 10 ? 5 : 0) : kind === 'mini' ? Math.floor(m * 3) + (perf >= g[2] * 0.8 ? 2 : perf >= g[2] * 0.5 ? 1 : 0) : Math.floor(m * 2) + (perf >= 6 ? 1 : 0); if (kind !== 'main' && kind !== 'team' && tp < 1 && cnt >= 20) tp = 1; }
+      const time = mtime(d, r.game); if (r.quit) return { ok: true, tp: 0, quit: true, time, me: prof(s) };
+      s.tp += tp; let nb = false; if (g[1] === 'main' && r.cleared && (r.stage || 0) > (s.stage[r.game] || 0)) { s.stage[r.game] = r.stage; nb = true; } if (g[1] !== 'main' && (r.score || 0) > (s.stage[r.game] || 0)) { s.stage[r.game] = r.score; nb = true; } let gem = g[1] === 'main' && r.cleared ? 1 + (r.stage % 5 === 0 ? 2 : 0) : 0; s.gem += gem; const pk = s.cls + s.team; played[pk] = played[pk] || []; if (!played[pk].includes(s.no)) played[pk].push(s.no); return { ok: true, tp, gem, capped: time.capped, time, newBest: nb, mission: { played: played[pk].length, total: studs.filter(x => x.cls === s.cls && x.team === s.team).length, done: false }, me: prof(s) }; },
     raidHit(t, dmg) { const s = who(t); const tm = teamOf(s.cls, s.team); tm.raidHp -= dmg; let killed = false, bonus = 0; if (tm.raidHp <= 0) { killed = true; bonus = 20 + tm.raidLv * 10; tm.bonus += bonus; tm.raidLv++; tm.raidMax = Math.round(6000 * Math.pow(tm.raidLv, 1.35)); tm.raidHp = tm.raidMax; } tm.log.unshift({ n: s.name, d: dmg, k: killed }); tm.log = tm.log.slice(0, 12); return { ok: true, dmg, killed, bonus, raid: { lv: tm.raidLv, hp: tm.raidHp, max: tm.raidMax, log: tm.log } }; },
     getRaid(t) { const s = who(t); const tm = teamOf(s.cls, s.team); if (!tm.log.length) tm.log = [{ n: '학생3', d: 1200 }, { n: '학생5', d: 870 }]; return { ok: true, raid: { lv: tm.raidLv, hp: tm.raidHp, max: tm.raidMax, log: tm.log } }; },
     getRanking(t, cls) { return ranking(t ? who(t).cls : (cls || '')); },
@@ -958,6 +972,7 @@ const E = {
     this.cv.addEventListener('pointerup', up); this.cv.addEventListener('pointercancel', up);
     window.addEventListener('keydown', e => { if (this.game && !this.paused && this.game.key) this.game.key(e.key, true); });
     window.addEventListener('keyup', e => { if (this.game && this.game.key) this.game.key(e.key, false); });
+    ['pointerdown', 'keydown', 'touchstart'].forEach(ev => window.addEventListener(ev, () => { PT.lastIn = performance.now(); }, { capture: true, passive: true }));
   },
   resize() {
     this.dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -967,7 +982,7 @@ const E = {
     this.game && this.game.resize && this.game.resize(this.W, this.H);
   },
   start(def, game) {
-    this.def = def; this.game = game; this.paused = false; this.t0 = Date.now();
+    this.def = def; this.game = game; this.paused = false; this.t0 = Date.now(); PT.begin(def);
     show('scrGame'); $('#gameUI').innerHTML = '';
     this.resize();
     game.init && game.init(this.W, this.H);
@@ -977,13 +992,14 @@ const E = {
       const dt = Math.min(0.05, (t - this.last) / 1000); this.last = t;
       if (this.game) {
         if (!this.paused && this.game.update) this.game.update(dt);
+        if (!this.paused) PT.tick(dt);
         this.game.draw && this.game.draw(this.g, this.W, this.H);
         this.raf = requestAnimationFrame(loop);
       }
     };
     this.raf = requestAnimationFrame(loop);
   },
-  stop() { cancelAnimationFrame(this.raf); if (this.game && this.game.destroy) this.game.destroy(); this.game = null; $('#gameUI').innerHTML = ''; },
+  stop() { cancelAnimationFrame(this.raf); if (this.game) PT.quit(); if (this.game && this.game.destroy) this.game.destroy(); this.game = null; $('#gameUI').innerHTML = ''; },
   hud(t) { const h = $('#hudT'); if (h._t !== t) { h._t = t; h.innerHTML = icoText(esc(t)); } },
   btn(html, css, fn, cls) {
     const b = document.createElement('button');
@@ -1057,6 +1073,81 @@ function chooseMode(def) {
 }
 
 let finishing = false;
+/* =========================================================
+ *  ⏱️ v11 플레이 시간 (PT)
+ *  - 게임 시작 때 서버(startGame)에 알림 → 서버가 시작 시각을 기억하고, 끝날 때 그보다 길게 인정 안 함
+ *  - wall = 게임 화면이 켜져 있던 시간(일시정지·숨김 제외), act = 실제로 조작한 시간(10초, 긴 게임은 60초 넘게 안 누르면 멈춤)
+ *  - 한 게임 하루 15분(설정 '게임당분')이 지나면 TP 0 → 다른 게임 추천 / 하루 60분(설정 '하루최대분')이면 접속 차단
+ * ========================================================= */
+const PT = {
+  nonce: '', id: '', kind: '', wall: 0, act: 0, lastIn: 0, info: null, saved: true, warn: {}, ending: false,
+  LONG: { omok: 1, chess: 1, yut: 1 },
+  begin(def) {
+    this.id = def.id; this.kind = this.LONG[def.id] ? 'long' : def.kind; this.nonce = ''; this.wall = 0; this.act = 0;
+    this.lastIn = performance.now(); this.info = null; this.saved = false; this.warn = {}; this.ending = false;
+    const id = def.id;
+    api('startGame', S.token, id).then(r => {
+      if (this.id !== id || !E.game) return;
+      if (r && r.blocked) { this.saved = true; E.stop(); blockScreen(r.msg); return; }
+      if (r && r.ok) { this.nonce = r.nonce; this.info = r.time; this.draw(); }
+    }).catch(() => { });
+  },
+  get counted() { return this.kind === 'main' || this.kind === 'team' ? this.wall : this.act; },
+  tick(dt) {
+    if (this.saved || !E.game) return;
+    this.wall += dt;
+    if (performance.now() - this.lastIn < (this.kind === 'long' ? 60000 : 10000)) this.act += dt;
+    if ((this._dt = (this._dt || 0) + dt) < 0.5) return; this._dt = 0;
+    this.draw();
+    if (!this.info || finishing) return;
+    const c = this.counted, gl = this.info.gameLeft - c, dl = this.info.dayLeft < 0 ? 1e9 : this.info.dayLeft - c;
+    if (gl <= 180 && gl > 0 && !this.warn.g3) { this.warn.g3 = 1; toast('⏰ 이 게임은 오늘 3분 더 TP를 모을 수 있어요'); }
+    if (gl <= 0 && !this.warn.g0) { this.warn.g0 = 1; toast('⏱️ 이 게임은 오늘 TP를 다 모았어요! 판이 끝나면 다른 게임으로 넘어가 봐요', 4500); }
+    if (dl <= 300 && dl > 0 && !this.warn.d5) { this.warn.d5 = 1; toast('⏰ 오늘 게임 시간이 5분 남았어요'); }
+    if (dl <= 0 && !this.warn.d0) { this.warn.d0 = 1; this.forceEnd(); }
+  },
+  draw() {
+    const el = $('#ptClock'); if (!el) return;
+    if (!this.info) { el.className = 'hide'; return; }
+    const gl = Math.max(0, Math.round(this.info.gameLeft - this.counted));
+    const mm = n => Math.floor(n / 60) + ':' + ('0' + (n % 60)).slice(-2);
+    const t = gl > 0 ? '⏱️ ' + mm(gl) : '⏱️ TP 끝';
+    if (el._t !== t) { el._t = t; el.textContent = t; }
+    el.className = gl <= 0 ? 'over' : gl <= 180 ? 'warn' : '';
+  },
+  /** saveGame 에 같이 보낼 시간 정보 */
+  payload() { this.saved = true; $('#ptClock') && ($('#ptClock').className = 'hide'); return { nonce: this.nonce, wall: Math.round(this.wall), act: Math.round(this.act) }; },
+  /** 점수 없이 나갈 때도 시간은 기록 (하루 60분에 들어감) */
+  quit(beacon) {
+    if (this.saved || !S.token || this.counted < 3) { this.saved = true; return; }
+    const r = Object.assign({ game: this.id, quit: true, tp: 0, score: 0, sec: Math.round(this.wall) }, this.payload());
+    if (beacon && HAS_GAS && window.fetch) { try { fetch(CONFIG.apiUrl, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'saveGame', args: [S.token, r] }) }); } catch (e) { } return; }
+    api('saveGame', S.token, r).then(sv => { if (sv && sv.ok && sv.me) { S.me = sv.me; refreshTop(); } }).catch(() => { });
+  },
+  /** 하루 시간이 다 됐을 때: 지금까지 점수를 저장하고 끝내기 */
+  forceEnd() {
+    if (!E.game || finishing) return;
+    toast('⛔ 오늘 게임 시간을 다 썼어요. 지금까지 점수를 저장할게요', 4000);
+    this.ending = true;
+    if (Quiz.open) { setTimeout(() => this.forceEnd(), 1500); return; }
+    if (E.game.finish) { E.paused = false; try { E.game.finish(); return; } catch (e) { } }
+    const r = E.game.result ? E.game.result() : { score: 0 }; finishGame(r);
+  }
+};
+/** 하루 게임 시간 초과 화면 */
+function blockScreen(msg) {
+  openModal(`<h2>⛔ 오늘은 여기까지!</h2><p style="text-align:center;font-size:18px;line-height:1.7;word-break:keep-all">${esc(msg || '오늘 게임 시간을 다 썼어요.')}<br><small style="color:var(--mut)">밖에서 몸을 움직여 봐요 💪 내일 다시 만나요 👋</small></p>
+    <div class="mbtns"><button class="btn g jua" id="bkOk">확인</button></div>`);
+  $('#bkOk').onclick = () => { closeModal(); logout(); };
+}
+/** 다른 게임 추천 (오늘 안 한 게임 우선, 같은 종류 우선) */
+function ptRecommend(id, played) {
+  const open = (S.state && S.state.openGames) || null, cur = GAMES[id], seen = new Set(played || []);
+  const all = Object.keys(GAMES).filter(k => k !== id && (!open || open.indexOf(k) >= 0) && GAMES[k].kind !== 'team');
+  const score = k => (seen.has(k) ? 10 : 0) + (cur && GAMES[k].kind === cur.kind ? 0 : 1) + Math.random();
+  return all.sort((a, b) => score(a) - score(b)).slice(0, 3);
+}
+window.addEventListener('pagehide', () => { if (E.game) PT.quit(true); });
 async function finishGame(r) {
   if (finishing || !E.game) return; finishing = true;
   const def = E.def, sec = Math.round((Date.now() - E.t0) / 1000);
@@ -1065,21 +1156,29 @@ async function finishGame(r) {
   // 퀴즈 결과를 먼저 보내고(같은 학생 행을 동시에 두 번 쓰지 않도록) 게임 결과 저장
   await Quiz.flush();
   let sv = null;
-  try { sv = await api('saveGame', S.token, { game: def.id, score: Math.round(r.score || 0), stage: r.stage || 0, cleared: !!r.cleared, tp: r.tp || 0, sec, flag: r.flag || '' }); } catch (e) { }
+  const ptp = PT.payload();
+  try { sv = await api('saveGame', S.token, Object.assign({ game: def.id, score: Math.round(r.score || 0), stage: r.stage || 0, cleared: !!r.cleared, tp: r.tp || 0, sec, flag: r.flag || '' }, ptp)); } catch (e) { }
+  const tm = sv && sv.time, rec = tm && (tm.capped || tm.blocked) ? ptRecommend(def.id, tm.played) : [];
   if (sv && sv.ok) { S.me = sv.me; refreshTop(); }
   const m = sv && sv.mission;
   openModal(`<h2 class="stamp">${r.title || (r.cleared ? '🎉 클리어!' : '게임 종료')}</h2>
     <div style="text-align:center;font-size:18px;line-height:1.9">
       ${r.lines ? r.lines.map(l => `<div>${l}</div>`).join('') : ''}
       <div>점수 <b style="font-size:30px;color:var(--acc)">${Math.round(r.score || 0).toLocaleString()}</b></div>
-      ${sv && sv.ok ? `<div><span class="rwd tp">🏆 +${sv.tp} TP</span>${sv.gem ? `<span class="rwd gem">💎 +${sv.gem}</span>` : ''}${sv.capped ? ' <small style="color:var(--mut)">(오늘 이 게임 최대치 도달)</small>' : ''}</div>` : '<div style="color:var(--bad)">저장 실패 (인터넷 확인)</div>'}
+      ${sv && sv.ok ? `<div><span class="rwd tp">🏆 +${sv.tp} TP</span>${sv.gem ? `<span class="rwd gem">💎 +${sv.gem}</span>` : ''}</div>` : '<div style="color:var(--bad)">저장 실패 (인터넷 확인)</div>'}
+      ${tm && tm.blocked ? `<div style="background:#ffe1e1;border:2.5px solid #1B1B1B;border-radius:14px;padding:8px 10px;margin:6px 0;font-size:16px;line-height:1.5">⛔ 오늘 게임 시간 ${Math.round(tm.dayMax / 60)}분을 다 썼어요.<br>눈과 몸을 쉬고 내일 다시 만나요!</div>` : ''}
+      ${tm && tm.capped && !tm.blocked ? `<div style="background:#fff3c4;border:2.5px solid #1B1B1B;border-radius:14px;padding:8px 10px;margin:6px 0;font-size:16px;line-height:1.5">⏱️ 오늘 이 게임을 ${Math.round(tm.perGame / 60)}분 넘게 했어요!<br><b>더 해도 TP가 쌓이지 않아요.</b> 다른 게임으로 넘어가 볼까요?
+        <div class="ptRec">${rec.map(k => `<button class="btn y jua" data-rg="${k}">${esc(GAMES[k].icon)} ${esc(GAMES[k].name)}</button>`).join('')}</div></div>` : ''}
+      ${tm && !tm.capped && !tm.blocked && tm.dayLeft >= 0 && tm.dayLeft <= 600 ? `<div style="color:var(--mut);font-size:15px">⏰ 오늘 게임 시간 ${Math.ceil(tm.dayLeft / 60)}분 남았어요</div>` : ''}
       ${sv && sv.newBest ? '<div><span class="rwd best">⭐ 최고 기록 갱신!</span></div>' : ''}
       ${m ? `<div style="color:var(--mut);font-size:15px">모둠 미션: 오늘 ${m.played}/${m.total}명 참여 ${m.done ? '✅ 달성' : ''}</div>` : ''}
       ${m && m.justDone ? `<div style="color:var(--pur)">🎊 모둠 전원 참여! 팀 보너스 +${m.bonus} TP</div>` : ''}
     </div>
     <div class="mbtns"><button class="btn g jua" id="rAgain">다시 하기</button><button class="btn d jua" id="rLobby">로비로</button></div>`);
-  $('#rAgain').onclick = () => { closeModal(); E.stop(); finishing = false; launch(def.id); };
-  $('#rLobby').onclick = () => { closeModal(); E.stop(); finishing = false; goLobby(); };
+  $('#rAgain').onclick = () => { closeModal(); E.stop(); finishing = false; if (tm && tm.blocked) { blockScreen(); return; } launch(def.id); };
+  $('#rLobby').onclick = () => { closeModal(); E.stop(); finishing = false; if (tm && tm.blocked) { blockScreen(); return; } goLobby(); };
+  $$('#mbox [data-rg]').forEach(b => b.onclick = () => { closeModal(); E.stop(); finishing = false; launch(b.dataset.rg); });
+  if (tm && tm.blocked) { const a = $('#rAgain'); if (a) a.style.display = 'none'; }
 }
 
 function pauseMenu() {
@@ -1200,6 +1299,7 @@ async function pollState() {
   if (!S.token) return;
   try {
     const st = await api('getState', S.token);
+    if (st.dayBlocked && !E.game) { blockScreen(st.blockMsg); return; }
     S.state = st; S.me = st.me; refreshTop(); checkTeamPick();
     $('#lbNotice').textContent = '📢 ' + (st.notice || '');
     if (st.event && !st.event.done && !Quiz.open && Date.now() < st.event.endsAt) runEvent(st.event);
@@ -11347,7 +11447,7 @@ async function doLogin() {
   $('#btnLogin').disabled = true;
   try {
     const r = await api('login', no, pin);
-    if (!r.ok) { toast(r.msg); SFX.no(); return; }
+    if (!r.ok) { if (r.blocked) { blockScreen(r.msg); SFX.no(); return; } toast(r.msg); SFX.no(); return; }
     S.token = r.token; S.me = r.me; S.boot = r.boot;
     try { localStorage.setItem('pe_tok', r.token); } catch (e) { }
     SFX.up(); goLobby(); Quiz.ensure(8);
@@ -11390,7 +11490,7 @@ window.addEventListener('load', () => {
   let tok = null; try { tok = localStorage.getItem('pe_tok'); } catch (e) { }
   if (tok) {
     S.token = tok;
-    api('getState', tok).then(st => { S.state = st; S.me = st.me; S.boot = st.boot; goLobby(); Quiz.ensure(8); toast(`👋 ${esc(st.me.name)}님으로 자동 로그인 — 본인이 아니면 🚪로 나가세요`, 4000); }).catch(() => { S.token = null; try { localStorage.removeItem('pe_tok'); } catch (e) { } });
+    api('getState', tok).then(st => { if (st.dayBlocked) { blockScreen(st.blockMsg); return; } S.state = st; S.me = st.me; S.boot = st.boot; goLobby(); Quiz.ensure(8); toast(`👋 ${esc(st.me.name)}님으로 자동 로그인 — 본인이 아니면 🚪로 나가세요`, 4000); }).catch(() => { S.token = null; try { localStorage.removeItem('pe_tok'); } catch (e) { } });
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && E.game && !E.paused && !finishing && !Quiz.open && !$('#modal').classList.contains('on')) pauseMenu(); });
 });
