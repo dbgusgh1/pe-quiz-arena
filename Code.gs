@@ -130,7 +130,7 @@ function doPost(e) {
  *    (읽기만 하는 함수면 API_GET_OK_ 에도 추가. index.html 의 API_READ 와 같아야 함)
  *  ★ 여기에 없는 함수(setup, clearAllCache 등 관리용)는 밖에서 절대 호출되지 않습니다.
  * ------------------------------------------------------------ */
-const API_GET_OK_ = { getState: 1, getRanking: 1, getRaid: 1, getTeamSlots: 1, roomList: 1, roomGet: 1 };
+const API_GET_OK_ = { getState: 1, getRanking: 1, getRaid: 1, getTeamSlots: 1, roomList: 1, roomGet: 1, getQuizHall: 1 };
 function apiTable_() {
   return {
     login: login, getState: getState, getQuizzes: getQuizzes, submitQuiz: submitQuiz, upgradeStat: upgradeStat,
@@ -139,7 +139,8 @@ function apiTable_() {
     roomList: roomList, roomCreate: roomCreate, roomJoin: roomJoin, roomGet: roomGet, roomPush: roomPush, roomSync: roomSync, roomLeave: roomLeave,
     teacherLogin: teacherLogin, tDashboard: tDashboard, tSetOpenGames: tSetOpenGames, tSetNotice: tSetNotice, tSetMode: tSetMode,
     tRefreshQuiz: tRefreshQuiz, tStartEvent: tStartEvent, tEndEvent: tEndEvent, tGiveTeamTP: tGiveTeamTP, tGiveStudent: tGiveStudent,
-    tMoveTeam: tMoveTeam, tResetClass: tResetClass, tResetQuizUsage: tResetQuizUsage, tResetTeamPick: tResetTeamPick, tNewSeason: tNewSeason
+    tMoveTeam: tMoveTeam, tResetClass: tResetClass, tResetQuizUsage: tResetQuizUsage, tResetTeamPick: tResetTeamPick, tNewSeason: tNewSeason,
+    getThemeQuizzes: getThemeQuizzes, submitThemeQuiz: submitThemeQuiz, getQuizHall: getQuizHall   // 🧠 퀴즈 모드 (v9)
   };
 }
 function apiJson_(obj) {
@@ -780,6 +781,220 @@ function submitQuiz(token, results) {
 /** 로그 추가: appendRow 는 행 번호를 서버가 잡아주므로 동시 호출에도 덮어쓰기 없음 */
 function appendLogs_(name, rows) {
   try { const s = ss_().getSheetByName(name); rows.forEach(r => s.appendRow(r)); } catch (e) { }
+}
+
+/* ============================================================
+ *  🧠 퀴즈 모드 (v9) — 혼자 푸는 테마 퀴즈: 골든벨 생존 · 모둠 대항전 · 명예의 전당
+ *  - 문제는 '테마퀴즈' 시트 (게임 속 체육·건강 '퀴즈' 시트와 완전히 분리)
+ *  - 시트가 없으면 처음 쓸 때 자동으로 만들고 themeQuizzes() 문제를 넣음 (setup 다시 안 해도 됨)
+ *  - TP 는 서버가 직접 채점해서 계산 (화면이 보낸 점수는 쓰지 않음)
+ *  - 명예의 전당은 학생 1명당 1줄인 '퀴즈명예의전당' 시트에 요약 저장 → 빠르게 읽힘
+ * ============================================================ */
+const TQ_SH = '테마퀴즈', TQ_LOG = '테마퀴즈기록', TQ_HALL = '퀴즈명예의전당';
+const TQ_HEADER = ['ID', '테마', '난이도(1~3)', '문제', '보기1', '보기2', '보기3', '보기4', '정답번호(1~4)', '해설', '근거', '그림'];
+const TQ_HALL_HEADER = ['번호', '이름', '반', '팀', '역대최고(연속)', '역대최고 날짜', '이번주(월요일)', '이번주 최고(연속)', '이번주 모둠정답', '이번주 모둠판수', '오늘', '오늘 모둠판수', '누적 정답', '누적 풀이'];
+const HC = { NO: 0, NAME: 1, CLS: 2, TEAM: 3, BEST: 4, BESTD: 5, WK: 6, WBEST: 7, WTEAM: 8, WPLAYS: 9, DAY: 10, DPLAYS: 11, CORRECT: 12, SOLVED: 13 };
+const TQ_THEMES = ['바다 상식', '국기 상식', '놀라운 상식', '내 몸 탐험'];
+// 모드: [이름, 1판 최대 TP, 하루 최대 TP, 한 판 문제 수 상한]  ※ 메인 게임(1판 60·하루 300)보다 많게
+const TQ_MODES = { gb: ['퀴즈 골든벨', 80, 400, 200], team: ['퀴즈 모둠 대항전', 50, 250, 10] };
+const TQ_TEAM_DAILY_PLAYS = 3;   // 모둠 점수에 반영되는 1인 하루 판 수
+const TQ_TEAM_ALL_BONUS = 10;    // 모둠원 전원이 이번 주 1판 이상 하면 모둠 점수 보너스
+const TQ_MIN_MS = 800;           // 이보다 빠른 정답은 찍기·자동입력으로 보고 TP·기록에서 뺌
+
+function tqEnsure_() {
+  const ss = ss_();
+  let q = ss.getSheetByName(TQ_SH), lg = ss.getSheetByName(TQ_LOG), h = ss.getSheetByName(TQ_HALL);
+  if (q && lg && h) return;
+  withLock(function () {
+    q = ss.getSheetByName(TQ_SH);
+    if (!q) {
+      q = ss.insertSheet(TQ_SH);
+      const rows = [TQ_HEADER].concat(themeQuizzes());
+      q.getRange(1, 1, rows.length, TQ_HEADER.length).setValues(rows);
+      styleHeader(q, TQ_HEADER.length); q.setFrozenRows(1); q.setColumnWidth(4, 380);
+    }
+    if (!ss.getSheetByName(TQ_LOG)) {
+      const s = ss.insertSheet(TQ_LOG);
+      s.getRange(1, 1, 1, 13).setValues([['시간', '번호', '이름', '팀', '모드', '테마', '문제수', '정답', '연속기록', 'TP', '모둠반영', '주', '비고']]);
+      styleHeader(s, 13);
+    }
+    if (!ss.getSheetByName(TQ_HALL)) {
+      const s = ss.insertSheet(TQ_HALL);
+      s.getRange(1, 1, 1, TQ_HALL_HEADER.length).setValues([TQ_HALL_HEADER]);
+      styleHeader(s, TQ_HALL_HEADER.length); s.setFrozenRows(1);
+    }
+  });
+}
+/** 시트에 없는 문제(ID 기준)만 추가 — 선생님이 메뉴/스크립트 편집기에서 실행 */
+function appendThemeQuizzes() {
+  tqEnsure_();
+  const s = ss_().getSheetByName(TQ_SH);
+  const n = s.getLastRow() - 1;
+  const have = {}; (n > 0 ? s.getRange(2, 1, n, 1).getValues() : []).forEach(r => have[String(r[0]).trim()] = 1);
+  const add = themeQuizzes().filter(r => !have[r[0]]);
+  if (add.length) s.getRange(s.getLastRow() + 1, 1, add.length, TQ_HEADER.length).setValues(add);
+  cache().remove('tqb');
+  return add.length;
+}
+function tqBank_() {
+  const c = cache().get('tqb');
+  if (c) return JSON.parse(c);
+  tqEnsure_();
+  const s = ss_().getSheetByName(TQ_SH);
+  const n = s.getLastRow() - 1;
+  const v = n > 0 ? s.getRange(2, 1, n, TQ_HEADER.length).getValues() : [];
+  const bank = [];
+  v.forEach((r, i) => {
+    const text = String(r[3]).trim(), theme = String(r[1]).trim();
+    if (!text || !theme) return;
+    const choices = [r[4], r[5], r[6], r[7]].map(x => String(x).trim()).filter(String);
+    if (choices.length < 2) return;
+    let ans = num(r[8], 1) - 1; if (ans < 0 || ans >= choices.length) ans = 0;
+    bank.push({ id: String(r[0] || ('T' + (i + 2))).trim(), theme: theme, diff: clamp(num(r[2], 1), 1, 3), text: text, choices: choices, answer: ans,
+      exp: String(r[9] || ''), src: String(r[10] || ''), img: String(r[11] || '').trim() });
+  });
+  try { cache().put('tqb', JSON.stringify(bank), 600); } catch (e) { }
+  return bank;
+}
+function tqWeek_() {
+  const d = new Date(), dow = Number(Utilities.formatDate(d, 'Asia/Seoul', 'u'));   // 1=월 ~ 7=일
+  return Utilities.formatDate(new Date(d.getTime() - (dow - 1) * 86400000), 'Asia/Seoul', 'yyyyMMdd');
+}
+
+/** 테마 문제 받기: theme = 4개 테마 중 하나 또는 'mix', diff 0이면 섞어서, ex = 이번 판에 이미 받은 ID 목록 */
+function getThemeQuizzes(token, theme, n, diff, ex) {
+  auth_(token);
+  n = clamp(num(n, 5), 1, 20); diff = clamp(Math.round(num(diff, 0)), 0, 3);
+  const skip = {}; (ex || []).slice(0, 300).forEach(id => skip[String(id)] = 1);
+  let list = tqBank_().filter(q => (theme === 'mix' || q.theme === theme) && !skip[q.id]);
+  shuffle(list);
+  if (diff) list.sort((a, b) => Math.abs(a.diff - diff) - Math.abs(b.diff - diff));
+  return { ok: true, left: list.length, quizzes: list.slice(0, n).map(q => Object.assign(packQuiz_(Object.assign({ cat: q.theme }, q)), { theme: q.theme, src: q.src, img: q.img })) };
+}
+
+/**
+ * 테마 퀴즈 한 판 제출  mode: 'gb' | 'team'
+ * results: [{id, choice(고른 보기 글자, 시간초과면 ''), ms, rv(1이면 패자부활 체육·건강 문제)}]  — 푼 순서대로
+ */
+function submitThemeQuiz(token, mode, theme, results) {
+  const M = TQ_MODES[mode];
+  if (!M) return { ok: false, msg: '알 수 없는 모드' };
+  results = (results || []).slice(0, M[3] + 1);
+  tqEnsure_();
+  const bank = {}; tqBank_().forEach(q => bank[q.id] = q);
+  const pe = {}; getQuizBank_().forEach(q => pe[q.id] = q);
+  const me = authFresh_(token);
+  const seen = {};
+  let correct = 0, solved = 0, streak = 0, tp = 0, revived = false, ended = false, fast = 0;
+  for (let i = 0; i < results.length && !ended; i++) {
+    const x = results[i] || {};
+    if (x.rv) continue;   // 패자부활 문제는 아래에서 오답 바로 뒤에서만 인정
+    if (mode === 'team' && solved >= M[3]) break;   // 모둠 대항전은 한 판 10문제까지만 채점
+    const q = bank[x.id];
+    if (!q || seen[q.id] || (theme !== 'mix' && q.theme !== theme)) continue;
+    seen[q.id] = 1; solved++;
+    const ok = String(x.choice) === q.choices[q.answer];
+    const tooFast = ok && num(x.ms) > 0 && num(x.ms) < TQ_MIN_MS;
+    if (tooFast) fast++;
+    if (ok && !tooFast) {
+      correct++;
+      if (mode === 'gb') { streak++; tp += 4; if (streak % 10 === 0) tp += 10; }
+      else tp += 5;
+    } else if (mode === 'gb' && !ok) {
+      const nx = results[i + 1] || {};
+      const rq = nx.rv ? pe[nx.id] : null;
+      if (!revived && rq && String(nx.choice) === rq.choices[rq.answer] && !(num(nx.ms) > 0 && num(nx.ms) < TQ_MIN_MS)) { revived = true; i++; }
+      else ended = true;
+    }
+  }
+  // TP 상한: 1판, 하루 (기존 '오늘TP' 열에 함께 기록)
+  tp = Math.min(tp, M[1]);
+  let daily = jparse(me.row[C.DAILY], {});
+  if (daily.d !== today_()) daily = { d: today_() };
+  const key = 'qz_' + mode, used = num(daily[key]);
+  tp = Math.max(0, Math.min(tp, M[2] - used));
+  daily[key] = used + tp;
+  me.row[C.DAILY] = JSON.stringify(daily);
+  me.row[C.TP] = num(me.row[C.TP]) + tp;
+  me.row[C.LAST] = now_();
+  writeStudentRow(me.sheet, me.idx, me.row);
+
+  // 명예의 전당 요약 (학생 1줄)
+  const wk = tqWeek_(), td = today_();
+  const hall = withLock(function () {
+    const s = ss_().getSheetByName(TQ_HALL);
+    const n = s.getLastRow() - 1;
+    const nos = n > 0 ? s.getRange(2, 1, n, 1).getValues().map(r => String(r[0])) : [];
+    let ri = nos.indexOf(String(me.row[C.NO]));
+    let row = ri >= 0 ? s.getRange(ri + 2, 1, 1, TQ_HALL_HEADER.length).getValues()[0] : [me.row[C.NO], '', '', '', 0, '', '', 0, 0, 0, '', 0, 0, 0];
+    row[HC.NAME] = me.row[C.NAME]; row[HC.CLS] = clsOf_(me.row[C.NO]); row[HC.TEAM] = me.row[C.TEAM];
+    if (String(row[HC.WK]) !== wk) { row[HC.WK] = wk; row[HC.WBEST] = 0; row[HC.WTEAM] = 0; row[HC.WPLAYS] = 0; }
+    if (String(row[HC.DAY]) !== td) { row[HC.DAY] = td; row[HC.DPLAYS] = 0; }
+    let newBest = false, newWeek = false, counted = false;
+    if (mode === 'gb') {
+      if (streak > num(row[HC.WBEST])) { row[HC.WBEST] = streak; newWeek = true; }
+      if (streak > num(row[HC.BEST])) { row[HC.BEST] = streak; row[HC.BESTD] = now_().slice(0, 10); newBest = true; }
+    } else if (num(row[HC.DPLAYS]) < TQ_TEAM_DAILY_PLAYS) {
+      row[HC.DPLAYS] = num(row[HC.DPLAYS]) + 1; row[HC.WPLAYS] = num(row[HC.WPLAYS]) + 1; row[HC.WTEAM] = num(row[HC.WTEAM]) + correct; counted = true;
+    }
+    row[HC.CORRECT] = num(row[HC.CORRECT]) + correct; row[HC.SOLVED] = num(row[HC.SOLVED]) + solved;
+    if (ri >= 0) s.getRange(ri + 2, 1, 1, TQ_HALL_HEADER.length).setValues([row]);
+    else s.appendRow(row);
+    cache().remove('tqh');
+    return { newBest: newBest, newWeek: newWeek, counted: counted, best: num(row[HC.BEST]), wbest: num(row[HC.WBEST]), dplays: num(row[HC.DPLAYS]) };
+  });
+  appendLogs_(TQ_LOG, [[now_(), me.row[C.NO], me.row[C.NAME], me.row[C.TEAM], M[0], theme, solved, correct, mode === 'gb' ? streak : '', tp,
+    mode === 'team' ? (hall.counted ? 'O' : 'X(오늘 ' + TQ_TEAM_DAILY_PLAYS + '판 초과)') : '', wk, (revived ? '패자부활 ' : '') + (fast ? '⚠️너무 빠른 정답 ' + fast + '개' : '')]]);
+  return { ok: true, tp: tp, capped: used + tp >= M[2], correct: correct, solved: solved, streak: streak, revived: revived, fast: fast, hall: hall, me: profile_(me.row) };
+}
+
+/** 명예의 전당: 우리 반·학년 전체 × 이번 주·역대 (+ 모둠 대항전 이번 주 모둠 순위) */
+function getQuizHall(token) {
+  const a = auth_(token);
+  const myNo = String(a.row[C.NO]), myCls = clsOf_(myNo), myGrade = myCls.split('-')[0];
+  let all = null;
+  const c = cache().get('tqh');
+  if (c) all = JSON.parse(c);
+  else {
+    tqEnsure_();
+    const s = ss_().getSheetByName(TQ_HALL);
+    const n = s.getLastRow() - 1;
+    const roster = {}; readStudentsCached().rows.forEach(r => roster[String(r[C.NO])] = r);
+    all = (n > 0 ? s.getRange(2, 1, n, TQ_HALL_HEADER.length).getValues() : []).map(r => {
+      const st = roster[String(r[HC.NO])];
+      return { no: String(r[HC.NO]), name: st ? String(st[C.NAME]) : String(r[HC.NAME]), cls: clsOf_(r[HC.NO]), team: st ? String(st[C.TEAM]) : String(r[HC.TEAM]),
+        best: num(r[HC.BEST]), wk: String(r[HC.WK]), wbest: num(r[HC.WBEST]), wteam: num(r[HC.WTEAM]), wplays: num(r[HC.WPLAYS]) };
+    });
+    // 모둠 인원 (보너스 계산용)
+    const size = {}; Object.keys(roster).forEach(no => { const k = clsOf_(no) + '|' + tkey_(roster[no][C.TEAM]); size[k] = (size[k] || 0) + 1; });
+    all = { rows: all, size: size };
+    try { cache().put('tqh', JSON.stringify(all), 30); } catch (e) { }
+  }
+  const wk = tqWeek_();
+  const pack = inScope => {
+    const rows = all.rows.filter(inScope);
+    const lab = r => ({ name: r.name, cls: r.cls, clsName: clsLabel_(r.cls), team: r.team, me: r.no === myNo });
+    const week = rows.filter(r => r.wk === wk && r.wbest > 0).sort((x, y) => y.wbest - x.wbest);
+    const ever = rows.filter(r => r.best > 0).sort((x, y) => y.best - x.best);
+    const myW = week.findIndex(r => r.no === myNo), myE = ever.findIndex(r => r.no === myNo);
+    const tm = {};
+    rows.filter(r => r.wk === wk && r.wplays > 0).forEach(r => {
+      const k = r.cls + '|' + tkey_(r.team);
+      if (!tm[k]) tm[k] = { cls: r.cls, clsName: clsLabel_(r.cls), team: r.team, score: 0, played: 0, members: all.size[k] || 0 };
+      tm[k].score += r.wteam; tm[k].played++;
+    });
+    const teams = Object.keys(tm).map(k => { const t = tm[k]; t.bonus = t.members >= 2 && t.played >= t.members ? TQ_TEAM_ALL_BONUS : 0; t.total = t.score + t.bonus; t.mine = t.cls === myCls && tkey_(t.team) === tkey_(a.row[C.TEAM]); return t; })
+      .sort((x, y) => y.total - x.total).slice(0, 15);
+    return {
+      week: week.slice(0, 10).map(r => Object.assign(lab(r), { v: r.wbest })), weekMe: myW >= 0 ? { rank: myW + 1, v: week[myW].wbest } : null,
+      ever: ever.slice(0, 10).map(r => Object.assign(lab(r), { v: r.best })), everMe: myE >= 0 ? { rank: myE + 1, v: ever[myE].best } : null,
+      teams: teams
+    };
+  };
+  return { ok: true, week: wk, cls: myCls, clsName: clsLabel_(myCls), grade: myGrade,
+    myClass: pack(r => r.cls === myCls), myGrade: pack(r => r.cls.split('-')[0] === myGrade),
+    modes: { gb: { cap: TQ_MODES.gb[1], daily: TQ_MODES.gb[2] }, team: { cap: TQ_MODES.team[1], daily: TQ_MODES.team[2], plays: TQ_TEAM_DAILY_PLAYS } },
+    today: jparse(a.row[C.DAILY], {}).d === today_() ? { gb: num(jparse(a.row[C.DAILY], {}).qz_gb), team: num(jparse(a.row[C.DAILY], {}).qz_team) } : { gb: 0, team: 0 } };
 }
 
 /** 강화소: 강화석으로 스탯 올리기 */
@@ -1789,5 +2004,131 @@ function sampleQuizzes() {
     ['', '안전', 3, '운동장에서 번개가 칠 때 올바른 행동은?', '실내나 차 안으로 빨리 대피한다', '나무 밑으로 피한다', '운동을 계속한다', '우산을 높이 든다', 1, ''],
     ['', '안전', 2, '자전거·킥보드를 탈 때 반드시 착용해야 하는 것은?', '안전모(헬멧)', '선글라스', '이어폰', '장갑만', 1, ''],
     ['', '안전', 3, '교실·체육관에서 안전사고를 줄이는 행동으로 알맞지 않은 것은?', '젖은 바닥에서 달리기', '기구 사용 전 점검', '준비운동 하기', '주변 사람과 거리 두기', 1, '']
+  ];
+}
+
+/** 🧠 퀴즈 모드 테마 문제 (2026-12-07, 다른 계정 Claude 작성 · 선생님 검수용 CSV 그대로) — 열: ID, 테마, 난이도, 문제, 보기1~4, 정답번호, 해설, 근거, 그림 */
+function themeQuizzes() {
+  return [
+    ["SEA-01", "바다 상식", 1, "지금 지구에 사는 동물 가운데 가장 큰 동물은?", "아프리카코끼리", "대왕오징어", "흰긴수염고래(대왕고래)", "고래상어", 3, "흰긴수염고래는 몸길이가 30m 안팎까지 자라는 포유류로, 지금 살아 있는 동물 중 가장 크다.", "IFAW 고래상어 소개(흰긴수염고래와 크기 비교) https://www.ifaw.org/uk/animals/whale-sharks", ""],
+    ["SEA-02", "바다 상식", 1, "세상에서 가장 큰 물고기는?", "백상아리", "참다랑어", "개복치", "고래상어", 4, "고래상어는 이름과 달리 고래가 아니라 상어, 즉 물고기다.", "NOAA 국립해양청 https://oceanservice.noaa.gov/facts/bigfish.html", ""],
+    ["SEA-03", "바다 상식", 1, "문어의 심장은 몇 개일까?", "1개", "2개", "3개", "8개", 3, "아가미로 피를 보내는 심장 2개와 온몸으로 피를 보내는 심장 1개, 모두 3개다.", "스미스소니언 매거진 https://www.smithsonianmag.com/science-nature/ten-wild-facts-about-octopuses-they-have-three-hearts-big-brains-and-blue-blood-7625828/", ""],
+    ["SEA-04", "바다 상식", 1, "엄마가 아니라 '아빠'가 배 주머니에 알을 품었다가 새끼를 낳는 바다 동물은?", "해마", "돌고래", "펭귄", "바다거북", 1, "암컷이 수컷의 육아 주머니에 알을 넣으면, 수컷이 2~4주쯤 품었다가 새끼를 내보낸다.", "NOAA 국립해양청 https://oceanservice.noaa.gov/facts/seahorse.html", ""],
+    ["SEA-05", "바다 상식", 1, "해달이 물 위에 누워 잘 때, 떠내려가지 않으려고 하는 행동은?", "모래에 몸을 묻는다", "입으로 바위를 문다", "서로 손을 잡는다", "배 위에 돌을 올린다", 3, "해달은 잘 때 서로 손을 잡거나 해초(켈프)를 몸에 감아 떠내려가지 않게 한다.", "디스커버 매거진 https://discovermagazine.com/planet-earth/sea-otters-hold-hands-while-sleeping-and-they-even-cuddle", ""],
+    ["SEA-06", "바다 상식", 1, "고래는 어떻게 숨을 쉴까?", "물 위로 올라와 허파(폐)로", "숨을 쉬지 않는다", "피부로", "아가미로", 1, "고래와 돌고래는 포유류라서 물 위로 올라와 머리 위 숨구멍으로 공기를 마신다.", "텍사스대 해양과학연구소 https://utmsi.utexas.edu/science-and-the-sea/radio-program/sleeping-dolphins/", ""],
+    ["SEA-07", "바다 상식", 1, "오징어의 다리(팔)는 모두 몇 개일까?", "6개", "8개", "10개", "12개", 3, "오징어는 팔 8개와 길게 뻗는 촉완 2개를 합쳐 10개다. 문어는 8개다.", "", ""],
+    ["SEA-08", "바다 상식", 1, "불가사리의 팔 하나가 떨어져 나가면 어떻게 될까?", "곧바로 죽는다", "떨어진 자리가 영영 비어 있다", "다시 자라난다", "다른 불가사리의 팔을 붙인다", 3, "불가사리는 재생 능력이 뛰어나 잃어버린 팔을 다시 길러 낸다.", "", ""],
+    ["SEA-09", "바다 상식", 1, "흰동가리(니모)가 몸을 숨기며 함께 사는 바다 동물은?", "불가사리", "해삼", "성게", "말미잘", 4, "흰동가리는 독이 있는 말미잘 촉수 사이에서 보호를 받으며 함께 산다.", "UC버클리 진화 교육 사이트 https://evolution.berkeley.edu/evolibrary/article/fishtree_07", ""],
+    ["SEA-10", "바다 상식", 2, "문어의 피는 무슨 색일까?", "검은색", "초록색", "파란색", "빨간색", 3, "문어 피에는 철 대신 구리가 든 헤모시아닌이 산소를 날라서 파랗게 보인다.", "PBS 네이처 https://www.pbs.org/wnet/nature/group/other-species/octopus/", ""],
+    ["SEA-11", "바다 상식", 2, "해파리에게 없는 것은?", "뇌", "독이 있는 침세포", "촉수", "입", 1, "해파리는 뇌가 없고, 대신 몸 전체에 그물처럼 퍼진 신경으로 움직인다.", "NOAA 해양탐사국 https://oceanexplorer.noaa.gov/facts/worldjellyfishday.html", ""],
+    ["SEA-12", "바다 상식", 2, "상어의 뼈대는 주로 무엇으로 되어 있을까?", "단단한 뼈", "뼈대가 없다", "연골(물렁뼈)", "조개 같은 껍데기", 3, "상어 뼈대는 우리 귀·코와 같은 연골이라 가볍고 잘 휘어진다.", "영국 자연사박물관 https://www.nhm.ac.uk/discover/whale-sharks-worlds-biggest-shark.html", ""],
+    ["SEA-13", "바다 상식", 2, "산호는 무엇일까?", "식물", "버섯", "돌", "동물", 4, "산호는 아주 작은 폴립들이 모여 사는 동물이고, 몸속에 사는 조류와 도우며 산다.", "NOAA 국립해양청 https://oceanservice.noaa.gov/facts/coral.html", ""],
+    ["SEA-14", "바다 상식", 2, "지구 산소의 약 절반을 만들어 내는 바다 생물은?", "식물성 플랑크톤", "불가사리", "고래", "상어", 1, "바다 위쪽에 떠다니는 아주 작은 식물성 플랑크톤이 광합성으로 산소를 만든다.", "NOAA 국립해양청 https://oceanservice.noaa.gov/facts/ocean-oxygen.html", ""],
+    ["SEA-15", "바다 상식", 2, "깊은 바다에 사는 아귀의 머리 위 '빛나는 낚싯대'는 무엇에 쓰일까?", "먹이를 꾀어낸다", "길을 밝혀 헤엄친다", "숨을 쉰다", "체온을 높인다", 1, "깜깜한 심해에서 빛나는 미끼로 작은 물고기를 입 앞까지 끌어들인다.", "몬터레이만 해양연구소(MBARI) https://www.mbari.org/animal/deep-sea-anglerfish", ""],
+    ["SEA-16", "바다 상식", 2, "상어 이빨이 빠지면 어떻게 될까?", "뒤쪽에서 새 이빨이 계속 앞으로 나온다", "다시는 나지 않는다", "평생 딱 한 번만 바뀐다", "잇몸이 딱딱하게 변한다", 1, "상어는 이빨이 여러 줄로 나 있어서 빠지면 뒷줄 이빨이 앞으로 옮겨 와 채운다.", "", ""],
+    ["SEA-17", "바다 상식", 2, "몸집이 아주 큰 고래상어가 주로 먹는 것은?", "플랑크톤과 작은 물고기", "물개", "다른 상어", "바다거북", 1, "고래상어는 커다란 입으로 물을 들이켜 플랑크톤·작은 물고기·오징어를 걸러 먹는다.", "NOAA 국립해양청 https://oceanservice.noaa.gov/facts/bigfish.html", ""],
+    ["SEA-18", "바다 상식", 3, "돌고래는 어떻게 잠을 잘까?", "물 밖으로 나와서 잔다", "뇌의 절반씩 번갈아 잠든다", "바닥에 누워 숨을 참고 푹 잔다", "잠을 전혀 자지 않는다", 2, "숨 쉬러 물 위로 올라가야 해서, 뇌 한쪽은 깨어 있고 다른 쪽만 잠든다.", "스미스소니언 매거진 https://www.smithsonianmag.com/smart-news/dolphins-sleep-with-only-half-their-brain-at-a-time-81426439/", ""],
+    ["SEA-19", "바다 상식", 3, "바다거북 새끼가 암컷이 될지 수컷이 될지 정하는 것은?", "달의 모양", "엄마 거북의 크기", "알이 묻힌 모래의 온도", "바닷물의 짠 정도", 3, "모래가 따뜻하면 암컷이, 서늘하면 수컷이 더 많이 태어난다.", "NOAA 국립해양청 https://oceanservice.noaa.gov/facts/temperature-dependent.html", ""],
+    ["SEA-20", "바다 상식", 3, "흰동가리의 놀라운 특징은?", "알을 낳지 않고 새끼를 낳는다", "수컷이 암컷으로 바뀔 수 있다", "몸 색을 마음대로 바꾼다", "물 밖에서도 숨을 쉰다", 2, "흰동가리는 모두 수컷으로 태어나고, 무리의 암컷이 사라지면 짝이던 수컷이 암컷이 된다.", "UC버클리 진화 교육 사이트 https://evolution.berkeley.edu/evolibrary/article/fishtree_07", ""],
+    ["SEA-21", "바다 상식", 3, "'죽지 않는 해파리'로 불리는 투리토프시스 도르니의 비밀은?", "몸이 돌처럼 단단하다", "독이 너무 강해 아무도 못 먹는다", "1,000년 동안 잠을 잔다", "다치거나 위험하면 어린 시절(폴립) 단계로 되돌아간다", 4, "다 자란 뒤에도 위험해지면 폴립으로 되돌아가 삶을 다시 시작할 수 있다.", "미국 자연사박물관(AMNH) https://www.amnh.org/explore/news-blogs/immortal-jellyfish", ""],
+    ["SEA-22", "바다 상식", 1, "물에 들어가기 전, 몸에 물을 적시는 올바른 순서는?", "다리 → 팔 → 얼굴 → 가슴", "얼굴 → 가슴 → 다리 → 팔", "순서 상관없이 머리부터 풍덩", "가슴 → 얼굴 → 팔 → 다리", 1, "심장에 무리가 가지 않도록 심장에서 먼 곳부터 차례로 적신다.", "행정안전부(정책브리핑) https://www.korea.kr/news/policyNewsView.do?newsId=148932032", ""],
+    ["SEA-23", "바다 상식", 1, "친구가 물에 빠져 허우적거린다! 가장 먼저 할 행동은?", "혼자 집에 가서 어른을 부른다", "곧바로 뛰어들어 붙잡는다", "가만히 지켜본다", "주위에 크게 알리고 119에 신고한다", 4, "직접 뛰어들면 함께 빠질 수 있다. 신고한 뒤 튜브·페트병처럼 뜨는 물건을 던져 준다.", "질병관리청 물놀이 안전 안내 https://www.kdca.go.kr/bbs/kdca/42/308516/download.do", ""],
+    ["SEA-24", "바다 상식", 1, "물놀이 중 몸이 떨리고 입술이 파래졌다. 어떻게 할까?", "찬물로 세수를 한다", "물놀이를 멈추고 수건으로 몸을 따뜻하게 감싼다", "참고 계속 논다", "더 빨리 헤엄쳐 몸을 데운다", 2, "체온이 떨어졌다는 신호이니 물 밖으로 나와 몸을 감싸고 쉰다.", "행정안전부 여름철 안전 https://www.mois.go.kr/chd/sub/a06/summer/screen.do", ""],
+    ["SEA-25", "바다 상식", 2, "물놀이하기에 알맞은 물 깊이는?", "발이 닿지 않는 곳", "배꼽 높이보다 얕은 곳", "목까지 차는 곳", "키보다 깊은 곳", 2, "물놀이는 물 깊이가 배꼽 아래까지 오는 곳에서 하는 것이 안전하다.", "행정안전부 여름철 안전 https://www.mois.go.kr/chd/sub/a06/summer/screen.do", ""],
+    ["SEA-26", "바다 상식", 2, "구명조끼를 바르게 입는 방법은?", "튜브가 있으면 안 입어도 된다", "몸에 맞는 것을 입고 지퍼·버클·끈을 단단히 채운다", "넉넉하게 큰 것을 헐렁하게 입는다", "수영을 잘하면 안 입어도 된다", 2, "헐렁하면 물에서 벗겨지거나 몸이 빠져나올 수 있다. 튜브는 구명조끼가 아니다.", "행정안전부 여름철 안전 https://www.mois.go.kr/chd/sub/a06/summer/screen.do", ""],
+    ["SEA-27", "바다 상식", 2, "생존수영 '잎새뜨기(누워 뜨기)' 자세로 알맞은 것은?", "손을 흔들며 몸을 세게 버둥거린다", "하늘을 보고 누워 팔다리를 벌리고 힘을 뺀다", "엎드려 얼굴을 물속에 넣는다", "선 채로 팔을 계속 휘젓는다", 2, "나뭇잎처럼 힘을 빼고 누워 떠 있으면 힘을 아끼며 구조를 기다릴 수 있다.", "인천광역시 생존수영교육(누워뜨기·잎새뜨기) https://www.incheon.go.kr/ifa/IFA06010101", ""],
+    ["SEA-28", "바다 상식", 2, "해파리에 쏘였을 때, 쏘인 곳을 씻기에 알맞은 물은?", "바닷물", "생수", "탄산음료", "수돗물", 1, "민물로 씻으면 독이 더 퍼질 수 있다. 바닷물로 씻고 아프면 병원에 간다.", "서울특별시 해파리 쏘임 대처 https://news.seoul.go.kr/welfare/archives/223980", ""],
+    ["SEA-29", "바다 상식", 3, "해안에서 먼바다로 빠르게 빠져나가는 물살(이안류)에 휩쓸렸다면?", "해안을 향해 정면으로 힘껏 헤엄친다", "구명조끼를 벗고 가볍게 헤엄친다", "물속 깊이 잠수한다", "해안과 나란히 옆으로 헤엄쳐 물살에서 벗어난다", 4, "물살을 거슬러 헤엄치면 힘만 빠진다. 옆으로 빠져나오거나 떠서 구조를 기다린다.", "동해해양경찰 인터뷰(YTN, 2026.8.5) https://www.ytn.co.kr/_ln/0115_202608050827342291", ""],
+    ["SEA-30", "바다 상식", 3, "물속에서 종아리에 쥐가 났을 때 알맞은 대처는?", "물을 마셔 근육을 풀어 준다", "다리를 곧게 펴고 발가락 끝을 몸 쪽으로 당긴다", "다리를 접고 가만히 가라앉는다", "다리를 더 세게 차며 헤엄친다", 2, "당황하지 말고 근육을 늘여 주며 주변에 도움을 요청한다.", "행정안전부(정책브리핑) https://www.korea.kr/news/policyNewsView.do?newsId=148932032", ""],
+    ["FLAG-01", "국기 상식", 1, "이 국기는 어느 나라의 국기일까요?", "중국", "몽골", "대한민국", "일본", 3, "가운데 태극 무늬와 네 모서리의 건곤감리 4괘가 있는 태극기.", "", "kr.svg"],
+    ["FLAG-02", "국기 상식", 1, "이 국기는 어느 나라의 국기일까요?", "방글라데시", "팔라우", "일본", "대한민국", 3, "흰 바탕 가운데 빨간 원(해)이 있다.", "", "jp.svg"],
+    ["FLAG-03", "국기 상식", 1, "이 국기는 어느 나라의 국기일까요?", "중국", "베트남", "몽골", "튀르키예", 1, "빨간 바탕에 큰 노란 별 1개와 작은 별 4개가 있다.", "", "cn.svg"],
+    ["FLAG-04", "국기 상식", 1, "이 국기는 어느 나라의 국기일까요?", "영국", "미국", "호주", "캐나다", 2, "별 50개는 50개 주, 줄 13개는 독립 당시 13개 주를 뜻한다.", "", "us.svg"],
+    ["FLAG-05", "국기 상식", 1, "이 국기는 어느 나라의 국기일까요?", "호주", "뉴질랜드", "미국", "영국", 4, "잉글랜드·스코틀랜드·아일랜드의 십자가를 겹친 '유니언 잭'.", "", "gb.svg"],
+    ["FLAG-06", "국기 상식", 1, "이 국기는 어느 나라의 국기일까요?", "네덜란드", "이탈리아", "프랑스", "러시아", 3, "파랑·하양·빨강 세로 줄의 삼색기.", "", "fr.svg"],
+    ["FLAG-07", "국기 상식", 1, "이 국기는 어느 나라의 국기일까요?", "오스트리아", "벨기에", "스페인", "독일", 4, "검정·빨강·금색 가로 줄. 벨기에도 비슷한 색이지만 세로 줄이다.", "", "de.svg"],
+    ["FLAG-08", "국기 상식", 1, "이 국기는 어느 나라의 국기일까요?", "이탈리아", "프랑스", "아일랜드", "멕시코", 1, "초록·하양·빨강 세로 줄. 멕시코는 가운데에 독수리 문장이 있다.", "", "it.svg"],
+    ["FLAG-09", "국기 상식", 1, "이 국기는 어느 나라의 국기일까요?", "노르웨이", "스위스", "오스트리아", "덴마크", 2, "빨간 정사각형에 흰 십자. 바티칸과 함께 정사각형 국기를 쓴다.", "", "ch.svg"],
+    ["FLAG-10", "국기 상식", 1, "이 국기는 어느 나라의 국기일까요?", "니제르", "인도", "아일랜드", "이탈리아", 2, "주황·하양·초록 가로 줄 가운데 바큇살 24개짜리 바퀴(아쇼카 차크라).", "", "in.svg"],
+    ["FLAG-11", "국기 상식", 1, "이 국기는 어느 나라의 국기일까요?", "모로코", "중국", "튀르키예", "베트남", 4, "빨간 바탕 가운데 큰 노란 별 하나.", "", "vn.svg"],
+    ["FLAG-12", "국기 상식", 1, "이 국기는 어느 나라의 국기일까요?", "튀니지", "튀르키예", "파키스탄", "베트남", 2, "빨간 바탕에 흰 초승달과 별. 튀니지는 흰 원 안에 초승달과 별이 있다.", "", "tr.svg"],
+    ["FLAG-13", "국기 상식", 2, "이 국기는 어느 나라의 국기일까요?", "프랑스", "세르비아", "러시아", "네덜란드", 3, "위에서부터 하양·파랑·빨강 가로 줄.", "", "ru.svg"],
+    ["FLAG-14", "국기 상식", 2, "이 국기는 어느 나라의 국기일까요?", "핀란드", "스웨덴", "노르웨이", "덴마크", 2, "파란 바탕에 노란 십자(북유럽 십자).", "", "se.svg"],
+    ["FLAG-15", "국기 상식", 2, "이 국기는 어느 나라의 국기일까요?", "그리스", "핀란드", "우루과이", "이스라엘", 1, "파랑·하양 가로 줄 9개와 왼쪽 위 흰 십자.", "", "gr.svg"],
+    ["FLAG-16", "국기 상식", 2, "이 국기는 어느 나라의 국기일까요?", "스웨덴", "우크라이나", "콜롬비아", "폴란드", 2, "위는 파랑, 아래는 노랑으로 된 두 줄 국기.", "", "ua.svg"],
+    ["FLAG-17", "국기 상식", 2, "이 국기는 어느 나라의 국기일까요?", "네덜란드", "러시아", "코스타리카", "태국", 4, "빨강·하양·파랑 다섯 줄, 가운데 파랑이 다른 줄의 두 배 두께다.", "", "th.svg"],
+    ["FLAG-18", "국기 상식", 2, "이 국기는 어느 나라의 국기일까요?", "호주", "뉴질랜드", "영국", "피지", 1, "유니언 잭, 큰 일곱 꼭지 별, 남십자성. 뉴질랜드는 빨간 별 4개다.", "", "au.svg"],
+    ["FLAG-19", "국기 상식", 2, "이 국기는 어느 나라의 국기일까요?", "이스라엘", "그리스", "아르헨티나", "핀란드", 1, "흰 바탕 파란 줄 2개 사이에 다윗의 별.", "", "il.svg"],
+    ["FLAG-20", "국기 상식", 2, "이 국기는 어느 나라의 국기일까요?", "스웨덴", "노르웨이", "덴마크", "스위스", 3, "빨간 바탕에 왼쪽으로 치우친 흰 십자.", "", "dk.svg"],
+    ["FLAG-21", "국기 상식", 2, "이 국기는 어느 나라의 국기일까요?", "덴마크", "핀란드", "아이슬란드", "노르웨이", 4, "빨간 바탕에 흰 테두리를 두른 파란 십자. 아이슬란드는 파란 바탕에 빨간 십자다.", "", "no.svg"],
+    ["FLAG-22", "국기 상식", 2, "이 국기는 어느 나라의 국기일까요?", "네덜란드", "러시아", "프랑스", "독일", 1, "위에서부터 빨강·하양·파랑 가로 줄. 러시아는 하양·파랑·빨강이다.", "", "nl.svg"],
+    ["FLAG-23", "국기 상식", 2, "이 국기는 어느 나라의 국기일까요?", "독일", "루마니아", "차드", "벨기에", 4, "검정·노랑·빨강 세로 줄. 독일과 색은 비슷하지만 방향이 다르다.", "", "be.svg"],
+    ["FLAG-24", "국기 상식", 2, "이 국기는 어느 나라의 국기일까요?", "쿠바", "체코", "칠레", "필리핀", 3, "왼쪽 위 파란 네모 안에 흰 별, 아래는 빨강.", "", "cl.svg"],
+    ["FLAG-25", "국기 상식", 3, "이 국기는 어느 나라의 국기일까요?", "아일랜드", "이탈리아", "인도", "코트디부아르", 1, "초록·하양·주황 세로 줄. 코트디부아르는 주황·하양·초록으로 순서가 반대다.", "", "ie.svg"],
+    ["FLAG-26", "국기 상식", 3, "이 국기는 어느 나라의 국기일까요?", "싱가포르", "인도네시아", "오스트리아", "폴란드", 2, "위 빨강, 아래 하양. 모나코 국기와 거의 같고 가로세로 비율만 다르다. 폴란드는 위아래가 반대.", "", "id.svg"],
+    ["FLAG-27", "국기 상식", 3, "이 국기는 어느 나라의 국기일까요?", "방글라데시", "일본", "팔라우", "라오스", 1, "초록 바탕에 빨간 원. 원이 가운데보다 깃대 쪽으로 살짝 치우쳐 있다.", "", "bd.svg"],
+    ["FLAG-28", "국기 상식", 3, "이 국기는 어느 나라의 국기일까요?", "브라질", "탄자니아", "자메이카", "남아프리카공화국", 3, "노란 X자 무늬. 빨강·하양·파랑이 하나도 없는 유일한 나라 국기다.", "위키백과 Flag of Jamaica https://en.wikipedia.org/wiki/Flag_of_Jamaica", "jm.svg"],
+    ["FLAG-29", "국기 상식", 3, "이 국기는 어느 나라의 국기일까요?", "자메이카", "남아프리카공화국", "가나", "케냐", 2, "옆으로 누운 Y자 모양에 여섯 가지 색이 쓰였다.", "", "za.svg"],
+    ["FLAG-30", "국기 상식", 3, "이 국기는 어느 나라의 국기일까요?", "리투아니아", "볼리비아", "에티오피아", "가나", 4, "빨강·노랑·초록 가로 줄 가운데 검은 별.", "", "gh.svg"],
+    ["WOW-01", "놀라운 상식", 1, "기린의 목뼈는 몇 개일까?", "7개", "14개", "25개", "50개", 1, "사람과 똑같은 7개다. 대신 뼈 하나하나가 아주 길다.", "사이언스뉴스 https://www.sciencenews.org/blog/wild-things/how-giraffe-got-its-long-neck", ""],
+    ["WOW-02", "놀라운 상식", 1, "갓 태어난 아기의 뼈는 어른(206개)과 비교하면?", "더 많다(약 300개)", "뼈가 아직 하나도 없다", "훨씬 적다(약 100개)", "똑같이 206개다", 1, "자라면서 여러 뼈가 서로 붙어 어른이 되면 206개가 된다.", "브리태니커 https://www.britannica.com/one-good-fact/what-do-babies-have-more-of-than-adults", ""],
+    ["WOW-03", "놀라운 상식", 1, "북극곰의 하얀 털 속 피부 색은?", "분홍색", "노란색", "검은색", "흰색", 3, "털은 사실 투명하고 속이 비어 있어 빛이 흩어지며 하얗게 보인다.", "내셔널지오그래픽 교육 https://education.nationalgeographic.org/resource/animals-101-polar-bears/", ""],
+    ["WOW-04", "놀라운 상식", 1, "플라밍고가 분홍색인 까닭은?", "햇볕에 타서", "태어날 때부터 분홍색이라서", "먹이 속 색소 때문", "분홍 진흙을 발라서", 3, "새끼는 회백색이다. 조류·작은 새우 속 카로티노이드 색소를 먹으며 분홍색이 된다.", "스미스소니언 국립동물원 https://nationalzoo.si.edu/animals/news/why-are-flamingos-pink-and-other-flamingo-facts", ""],
+    ["WOW-05", "놀라운 상식", 1, "'금붕어 기억력은 3초'라는 말, 사실일까?", "아예 기억을 못 한다", "사실이다", "1초밖에 안 된다", "틀렸다. 몇 달 동안 기억하기도 한다", 4, "금붕어는 먹이 주는 소리나 장소를 몇 주에서 몇 달까지 기억한다.", "라이브사이언스 https://livescience.com/goldfish-memory.html", ""],
+    ["WOW-06", "놀라운 상식", 1, "낙타 등의 혹 안에 든 것은?", "뼈", "공기", "물", "지방", 4, "혹에는 물이 아니라 지방이 있어서, 먹이가 없을 때 에너지로 쓴다.", "미국 의회도서관 https://www.loc.gov/everyday-mysteries/zoology/item/how-much-water-does-a-camels-hump-hold/", ""],
+    ["WOW-07", "놀라운 상식", 1, "지구에서 수가 가장 많은 새는?", "비둘기", "참새", "갈매기", "닭", 4, "사람이 기르는 닭은 약 250억 마리로, 다른 어떤 새보다 훨씬 많다.", "내셔널지오그래픽 https://www.nationalgeographic.com/animals/article/how-many-birds-are-there-in-the-world-science-estimates", ""],
+    ["WOW-08", "놀라운 상식", 1, "꿀이 아주 오랫동안 상하지 않는 까닭은?", "차갑게 보관해서", "벌이 독을 섞어서", "수분이 적고 산성이라 세균이 살기 어려워서", "방부제를 넣어서", 3, "뚜껑을 잘 닫아 두면 수천 년 된 꿀도 상하지 않은 채 발견될 정도다.", "스미스소니언 매거진 https://www.smithsonianmag.com/science-nature/the-science-behind-honeys-eternal-shelf-life-1218690/", ""],
+    ["WOW-09", "놀라운 상식", 1, "지금 내 얼굴에 닿은 햇빛은 언제 태양을 떠났을까?", "방금(0초 전)", "약 8분 20초 전", "약 1시간 전", "약 하루 전", 2, "약 1억 5천만 km를 빛의 속도로 달려오는 데 8분 20초쯤 걸린다.", "스미스소니언 항공우주박물관 https://howthingsfly.si.edu/ask-an-explainer/how-long-does-it-take-light-sun-get-earth", ""],
+    ["WOW-10", "놀라운 상식", 1, "우주 공간에서 큰 소리로 외치면 옆 사람에게 들릴까?", "메아리쳐 더 크게 들린다", "들리지 않는다", "작지만 들린다", "아주 잘 들린다", 2, "소리는 공기 같은 물질이 떨려야 전해지는데, 우주에는 그런 물질이 거의 없다.", "스미스소니언 항공우주박물관 https://howthingsfly.si.edu/ask-an-explainer/how-does-sound-travel-space", ""],
+    ["WOW-11", "놀라운 상식", 1, "판다는 하루에 몇 시간쯤을 먹는 데 쓸까?", "약 1시간", "약 3시간", "약 10~16시간", "24시간 내내", 3, "영양가가 낮은 대나무를 많이 먹어야 해서 하루의 절반 이상을 먹는다.", "스미스소니언 국립동물원 https://nationalzoo.si.edu/animals/news/day-life-giant-panda-keeper", ""],
+    ["WOW-12", "놀라운 상식", 1, "앞으로뿐 아니라 뒤로도 날 수 있는 새는?", "벌새", "독수리", "타조", "참새", 1, "벌새는 날개를 8자 모양으로 빠르게 저어 제자리 비행과 뒤로 날기를 한다.", "디스커버 매거진 https://www.discovermagazine.com/watch-this-hummingbirds-fly-forwards-and-backwards-with-equal-ease-649", ""],
+    ["WOW-13", "놀라운 상식", 2, "달팽이의 이빨은 몇 개쯤일까?", "0개", "4개", "약 30개", "수천 개 이상", 4, "혀처럼 생긴 치설에 아주 작은 이빨 수천 개가 줄지어 있고, 닳으면 새로 난다.", "BBC 사이언스포커스 https://www.sciencefocus.com/nature/do-snails-have-teeth", ""],
+    ["WOW-14", "놀라운 상식", 2, "미국 엠파이어스테이트빌딩은 1년에 평균 몇 번쯤 번개를 맞을까?", "0번", "1번", "약 20~25번", "약 1,000번", 3, "'번개는 같은 곳에 두 번 치지 않는다'는 말은 틀렸다. 높은 건물은 자주 맞는다.", "NASA 과학 시각화 스튜디오 https://svs.gsfc.nasa.gov/30872/", ""],
+    ["WOW-15", "놀라운 상식", 2, "식물학자 기준으로 '베리(장과)'에 속하는 과일은?", "바나나", "블랙베리", "딸기", "라즈베리", 1, "꽃의 씨방 하나가 자라 속에 씨가 든 열매가 베리다. 딸기는 여기에 들지 않는다.", "라이브사이언스 https://www.livescience.com/57477-why-are-bananas-considered-berries.html", ""],
+    ["WOW-16", "놀라운 상식", 2, "하마 피부에서 나오는 붉은 '땀'이 하는 일은?", "먹이를 녹인다", "짝을 부르는 냄새를 낸다", "햇빛(자외선)과 세균을 막아 준다", "피가 새어 나오는 것이다", 3, "피도 땀도 아닌 붉은 분비물로, 천연 자외선 차단제이자 항균제 역할을 한다.", "네이처 뉴스 https://www.nature.com/news/2004/040524/full/news040524-7.html", ""],
+    ["WOW-17", "놀라운 상식", 2, "달과 지구 사이의 거리는 해마다 어떻게 변할까?", "전혀 변하지 않는다", "약 3.8cm씩 가까워진다", "약 3.8cm씩 멀어진다", "약 1km씩 멀어진다", 3, "달에 놓아 둔 거울에 레이저를 쏘아 재 보니 해마다 손톱 자라는 만큼 멀어진다.", "BBC 사이언스포커스 https://www.sciencefocus.com/space/why-is-the-moon-moving-away-from-us/", ""],
+    ["WOW-18", "놀라운 상식", 2, "'혀끝은 단맛, 혀 뒤쪽은 쓴맛'이라는 혀 지도, 사실일까?", "혀 가운데만 맛을 느낀다", "틀렸다. 맛을 느끼는 곳 어디서나 다섯 가지 맛을 다 느낀다", "반대로 혀끝이 쓴맛이다", "사실이다", 2, "부위마다 민감한 정도가 아주 조금 다를 뿐, 모든 맛을 혀 전체에서 느낀다.", "HHMI 바이오인터랙티브 https://media.hhmi.org/biointeractive/click/Human_Adaptation/08bitter4.html", ""],
+    ["WOW-19", "놀라운 상식", 2, "타조의 눈과 뇌를 비교하면?", "눈 하나가 뇌보다 크다", "크기가 똑같다", "타조는 눈이 아주 작다", "뇌가 눈보다 10배 크다", 1, "타조 눈은 지름 약 5cm로 땅에 사는 동물 가운데 가장 크고, 뇌보다 크다.", "국제동물복지기금(IFAW) https://www.ifaw.org/ca-en/animals/ostriches", ""],
+    ["WOW-20", "놀라운 상식", 2, "스코틀랜드의 '국가 동물'은?", "용", "유니콘", "독수리", "사자", 2, "상상 속 동물인 유니콘이 수백 년 전부터 스코틀랜드 왕실 상징으로 쓰였다.", "스코틀랜드 관광청 https://www.visitscotland.com/inspiration/culture/national-animal-unicorn", ""],
+    ["WOW-21", "놀라운 상식", 2, "세발가락나무늘보가 나무에서 내려오는 거의 유일한 때는?", "비가 올 때", "매일 밤 잠잘 때", "일주일에 한 번쯤 똥을 눌 때", "물을 마실 때", 3, "소화가 아주 느려서 일주일에 한 번쯤 땅으로 내려와 볼일을 본다.", "스미스소니언 매거진 https://www.smithsonianmag.com/science-nature/what-drives-a-sloths-ritualistic-trek-to-poop-180949419/", ""],
+    ["WOW-22", "놀라운 상식", 2, "우주정거장에서 몇 달 지내면 우주비행사의 키는?", "그대로다", "최대 약 3%까지 커진다", "두 배가 된다", "조금 작아진다", 2, "중력이 척추를 누르지 않아 늘어나고, 지구로 돌아오면 원래대로 돌아온다.", "사이언스데일리(NASA 자료) https://sciencedaily.com/releases/2013/01/130103090639.htm", ""],
+    ["WOW-23", "놀라운 상식", 2, "고양이가 단 음식에 관심이 없는 까닭은?", "이가 약해서", "단맛을 느끼는 유전자가 고장 나 있어서", "냄새를 못 맡아서", "단 음식이 독이라서", 2, "단맛 수용체를 만드는 유전자 하나가 망가져 있어 단맛을 거의 못 느낀다.", "PLoS Genetics 논문(2005) https://journals.plos.org/plosgenetics/article/info%3Adoi%2F10.1371%2Fjournal.pgen.0010003", ""],
+    ["WOW-24", "놀라운 상식", 2, "사람과 거의 똑같은 지문을 가진 동물은?", "돌고래", "판다", "고양이", "코알라", 4, "현미경으로 봐도 구별하기 어려울 만큼 닮았다. 영장류가 아닌 동물로는 아주 드물다.", "PBS NOVA https://www.pbs.org/wgbh/nova/article/koala-fingerprints", ""],
+    ["WOW-25", "놀라운 상식", 3, "금성에서 일어나는 놀라운 일은?", "하루(자전 한 바퀴)가 1년(공전 한 바퀴)보다 길다", "해가 두 개 뜬다", "밤이 오지 않는다", "1년이 하루보다 100배 길다", 1, "금성은 한 바퀴 자전에 약 243일, 태양을 한 바퀴 도는 데 약 225일이 걸린다.", "NASA 스페이스플레이스 https://spaceplace.nasa.gov/all-about-venus/", ""],
+    ["WOW-26", "놀라운 상식", 3, "역사상 가장 짧은 전쟁으로 알려진 영국-잔지바르 전쟁(1896년)은 얼마나 걸렸을까?", "약 40분", "약 3일", "약 한 달", "약 1년", 1, "기록에 따라 38~45분 만에 끝났다.", "브리태니커 https://www.britannica.com/event/Anglo-Zanzibar-War", ""],
+    ["WOW-27", "놀라운 상식", 3, "상어와 나무 중 지구에 먼저 나타난 것은?", "같은 시기에 나타났다", "상어", "나무", "둘 다 공룡보다 늦게 나타났다", 2, "상어 무리는 약 4억 5천만 년 전, 나무는 약 3억 9천만 년 전에 나타났다.", "라이브사이언스 https://www.livescience.com/secret-to-sharks-success-evolution", ""],
+    ["WOW-28", "놀라운 상식", 3, "바다 밑바닥부터 꼭대기까지 재면 에베레스트산보다 높은 산은?", "백두산", "하와이 마우나케아산", "한라산", "후지산", 2, "해저 바닥부터 약 10,210m로, 해발 8,849m인 에베레스트보다 높다.", "NOAA 국립해양청 https://oceanservice.noaa.gov/facts/highestpoint.html", ""],
+    ["WOW-29", "놀라운 상식", 3, "개구리가 먹이를 삼킬 때 돕는 뜻밖의 신체 부위는?", "눈", "꼬리", "귀", "발톱", 1, "눈알을 입안 쪽으로 끌어내려 먹이를 목구멍으로 밀어 넣는다.", "디스커버 매거진 https://discovermagazine.com/planet-earth/frogs-use-their-eyes-to-push-food-down-while-swallowing", ""],
+    ["WOW-30", "놀라운 상식", 3, "이집트 기자의 대피라미드가 완공된 뒤 클레오파트라가 태어나기까지 흐른 시간은 대략?", "약 100년", "약 500년", "약 1,000년", "약 2,500년", 4, "클레오파트라와 인류 첫 달 착륙(1969년) 사이(약 2,000년)보다 더 긴 시간이다.", "브리태니커 https://britannica.com/one-good-fact/how-was-ancient-egypt-ancient-even-to-cleopatra", ""],
+    ["BODY-01", "내 몸 탐험", 1, "우리 몸의 근육은 대략 몇 개일까?", "약 60개", "약 200개", "600개 이상", "약 5,000개", 3, "우리 몸에는 600개가 넘는 근육이 있다.", "클리블랜드 클리닉 https://my.clevelandclinic.org/health/body/21887-muscle", ""],
+    ["BODY-02", "내 몸 탐험", 1, "우리 몸에서 가장 큰(무거운) 근육은?", "종아리 근육", "위팔두갈래근(이두근)", "큰볼기근(대둔근)", "혀", 3, "엉덩이 근육으로, 의자에서 일어나거나 계단을 오를 때 크게 일한다.", "라이브사이언스 https://www.livescience.com/health/anatomy/whats-the-largest-muscle-in-the-body-and-the-smallest", ""],
+    ["BODY-03", "내 몸 탐험", 1, "내 마음대로 움직일 수 있는 근육은?", "위·장의 내장근", "골격근", "혈관의 근육", "심장근", 2, "뼈에 붙은 골격근은 마음먹은 대로 움직일 수 있다.", "클리블랜드 클리닉 https://my.clevelandclinic.org/health/body/21887-muscle", ""],
+    ["BODY-04", "내 몸 탐험", 1, "근육과 뼈를 이어 주는 질긴 끈은?", "신경", "인대", "연골", "힘줄(건)", 4, "근육이 줄어들면 힘줄이 뼈를 당겨 관절이 움직인다.", "", ""],
+    ["BODY-05", "내 몸 탐험", 1, "뼈와 뼈를 이어 관절을 단단히 붙잡아 주는 것은?", "혈관", "인대", "힘줄", "근육", 2, "발목을 삐는 것은 대개 이 인대가 늘어나거나 다친 것이다.", "", ""],
+    ["BODY-06", "내 몸 탐험", 1, "팔꿈치를 굽혀 '알통'을 만들 때 주로 쓰는 근육은?", "위팔두갈래근(이두근)", "위팔세갈래근(삼두근)", "어깨세모근", "넙다리네갈래근", 1, "위팔 앞쪽의 이두근이 줄어들며 팔꿈치를 굽힌다.", "", ""],
+    ["BODY-07", "내 몸 탐험", 1, "운동을 하면 심장이 빨리 뛰는 가장 큰 이유는?", "소화를 빨리 하려고", "근육에 산소와 영양분을 더 많이 보내려고", "뼈를 튼튼하게 하려고", "땀을 멈추려고", 2, "일하는 근육이 산소를 많이 쓰니 심장이 피를 더 빨리, 더 많이 보낸다.", "", ""],
+    ["BODY-08", "내 몸 탐험", 1, "근육을 만들고 회복하는 데 가장 중요한 영양소는?", "단백질", "지방", "물", "비타민C", 1, "근육은 주로 단백질로 이루어져 있다.", "", ""],
+    ["BODY-09", "내 몸 탐험", 1, "운동할 때 땀을 흘리는 가장 큰 이유는?", "살을 빼려고", "피부를 보호하려고", "몸의 열을 식혀 체온을 조절하려고", "근육을 키우려고", 3, "땀이 증발하면서 몸의 열을 빼앗아 체온이 너무 오르지 않게 한다.", "", ""],
+    ["BODY-10", "내 몸 탐험", 1, "플랭크 운동으로 주로 단련되는 곳은?", "목", "몸통(코어) 근육", "손목", "발가락", 2, "배·허리·엉덩이 둘레의 코어 근육이 몸을 곧게 버틴다.", "", ""],
+    ["BODY-11", "내 몸 탐험", 1, "세계보건기구(WHO)가 권하는 청소년(5~17세)의 하루 신체활동 시간은?", "하루 평균 10분", "하루 평균 30분", "하루 평균 60분 이상", "하루 평균 5시간", 3, "숨이 조금 찰 정도 이상의 활동을 하루 평균 60분 이상 하기를 권한다.", "WHO 신체활동 지침(2020) https://ncbi.nlm.nih.gov/books/NBK566046", ""],
+    ["BODY-12", "내 몸 탐험", 1, "한 자세로 멈춰서 하는 정적 스트레칭은 한 번에 얼마나 유지할까?", "1~2초", "10~30초", "5분", "10분", 2, "대부분의 사람에게 한 번에 10~30초 유지를 권한다.", "미국스포츠의학회(ACSM) https://www.acsm.org/blog-detail/acsm-certified-blog/2021/03/18/stretching-and-flexibility-guidelines-update", ""],
+    ["BODY-13", "내 몸 탐험", 2, "우리 몸에서 가장 작은 근육은 어디에 있을까?", "눈꺼풀", "새끼발가락", "귓속", "손가락 끝", 3, "귓속 작은 뼈(등자뼈)를 붙잡는 등자근으로, 길이가 몇 mm밖에 안 된다.", "라이브사이언스 https://www.livescience.com/health/anatomy/whats-the-largest-muscle-in-the-body-and-the-smallest", ""],
+    ["BODY-14", "내 몸 탐험", 2, "가로무늬가 있지만 내 마음대로 멈출 수 없는 근육은?", "심장근", "얼굴 근육", "골격근", "내장근", 1, "심장근은 골격근처럼 가로무늬가 있지만, 스스로 쉬지 않고 뛴다.", "", ""],
+    ["BODY-15", "내 몸 탐험", 2, "팔꿈치를 펼 때 일하며, 이두근과 반대로 작용하는 근육은?", "배곧은근", "큰가슴근", "넓은등근", "위팔세갈래근(삼두근)", 4, "한 근육이 줄어들면 반대쪽 근육은 늘어나는 '짝꿍(길항근)' 관계다.", "", ""],
+    ["BODY-16", "내 몸 탐험", 2, "종아리 근육과 발뒤꿈치뼈를 잇는, 우리 몸에서 가장 굵고 강한 힘줄은?", "회전근개", "무릎인대", "아킬레스건", "손목힘줄", 3, "걷기·달리기·점프 때 큰 힘을 견디는 힘줄이다.", "클리블랜드 클리닉 https://my.clevelandclinic.org/health/body/21927-achilles-tendon", ""],
+    ["BODY-17", "내 몸 탐험", 2, "'220 − 나이'로 최대심박수를 어림할 때, 14살의 최대심박수는?", "186회", "196회", "206회", "234회", 3, "220 − 14 = 206회(1분). 사람마다 차이가 있는 어림값이다.", "", ""],
+    ["BODY-18", "내 몸 탐험", 2, "마라톤 선수의 다리 근육에 특히 많은 근섬유는?", "속근(빠른 근섬유, 흰색)", "평활근", "지근(느린 근섬유, 붉은색)", "심장근", 3, "지근은 힘은 작아도 지치지 않고 오래 일하는 데 강하다.", "", ""],
+    ["BODY-19", "내 몸 탐험", 2, "100m 달리기처럼 10초 안팎의 아주 짧고 강한 운동에 가장 먼저 쓰이는 에너지 체계는?", "지방 분해", "유산소 체계", "단백질 분해", "ATP-PC 체계(인원질 체계)", 4, "근육에 저장된 ATP와 크레아틴인산을 곧바로 꺼내 쓴다.", "", ""],
+    ["BODY-20", "내 몸 탐험", 2, "오래달리기 같은 지구력 운동을 꾸준히 하면, 쉴 때의 심박수는?", "0이 된다", "낮아진다", "변하지 않는다", "높아진다", 2, "심장이 튼튼해져 한 번에 더 많은 피를 보내니 적게 뛰어도 된다.", "", ""],
+    ["BODY-21", "내 몸 탐험", 2, "운동 계획을 세우는 FITT에서 'I'가 뜻하는 것은?", "빈도", "종류", "시간", "강도", 4, "F 빈도, I 강도, T 시간, T 종류(형태).", "", ""],
+    ["BODY-22", "내 몸 탐험", 2, "다음 중 PAPS 심폐지구력 측정 종목이 아닌 것은?", "왕복오래달리기", "스텝 검사", "오래달리기-걷기", "앉아윗몸앞으로굽히기", 4, "앉아윗몸앞으로굽히기는 유연성을 재는 종목이다.", "", ""],
+    ["BODY-23", "내 몸 탐험", 2, "처음 해 본 운동 뒤 근육통(지연성 근육통)이 가장 심한 때는?", "운동 직후 1분", "운동 후 1~3일", "일주일 뒤", "한 달 뒤", 2, "보통 운동 다음 날부터 1~3일 사이에 가장 아프고 점점 나아진다.", "", ""],
+    ["BODY-24", "내 몸 탐험", 2, "성인 심폐소생술에서 가슴을 누르는 속도는?", "1분에 30~50회", "1분에 60~80회", "1분에 100~120회", "1분에 200회 이상", 3, "가슴 가운데를 약 5cm 깊이로, 1분에 100~120회 빠르게 누른다.", "행정안전부 심폐소생술 https://mois.go.kr/chd/sub/a06/rescue_3/screen.do", ""],
+    ["BODY-25", "내 몸 탐험", 3, "근육이 줄어들 때 직접 꺼내 쓰는 에너지 물질은?", "포도당", "산소", "젖산", "ATP", 4, "포도당·지방은 ATP를 만드는 재료이고, 근육이 바로 쓰는 것은 ATP다.", "", ""],
+    ["BODY-26", "내 몸 탐험", 3, "근육 속에서 서로 미끄러져 들어가며 근육을 줄어들게 하는 두 단백질은?", "아밀레이스와 펩신", "헤모글로빈과 인슐린", "케라틴과 콜라겐", "액틴과 미오신", 4, "가는 액틴과 굵은 미오신이 겹쳐지며 근육 길이가 짧아진다.", "", ""],
+    ["BODY-27", "내 몸 탐험", 3, "벽 밀기나 플랭크처럼 근육 길이는 그대로인 채 힘을 쓰는 수축은?", "등척성 수축", "신장성 수축", "단축성 수축", "등속성 수축", 1, "'등척'은 길이가 같다는 뜻이다. 움직임 없이 버티는 운동이 여기에 속한다.", "", ""],
+    ["BODY-28", "내 몸 탐험", 3, "계단을 내려올 때 허벅지 앞 근육처럼, 근육이 늘어나면서 힘을 쓰는 수축은?", "신장성 수축", "등척성 수축", "단축성 수축", "근육 경련", 1, "늘어나며 브레이크를 거는 수축으로, 근육통이 잘 생긴다.", "", ""],
+    ["BODY-29", "내 몸 탐험", 3, "1분 동안 몸이 받아들여 쓸 수 있는 산소의 최대량으로, 심폐지구력의 대표 지표는?", "최대산소섭취량(VO2max)", "혈압", "체질량지수(BMI)", "폐활량", 1, "이 값이 클수록 오래 달릴 수 있는 힘(심폐지구력)이 좋다.", "", ""],
+    ["BODY-30", "내 몸 탐험", 3, "운동 뒤 충분히 쉬면 체력이 운동 전보다 더 높아지는 현상은?", "초과회복", "근육 위축", "항상성", "과훈련", 1, "운동과 휴식을 알맞게 되풀이해야 체력이 계단처럼 올라간다.", "", ""]
   ];
 }

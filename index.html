@@ -363,6 +363,56 @@ SOFTWARE
 #quizModal.stk .qch button.ok::after{content:' ✔'}
 #quizModal.stk .qch button.no{background:#E03131;color:#fff;border-color:var(--ink)}
 #quizModal.stk .qexp{color:var(--mut)}
+#tqzModal.stk .mbox{background:#FFF6E5;border-color:var(--ink)}
+#tqzModal.stk .qcat{background:var(--b);color:#fff;border:2px solid var(--ink)}
+#tqzModal.stk .qstar{color:var(--acc)}
+#tqzModal.stk .qtxt{color:var(--ink)}
+#tqzModal.stk .qctx{color:var(--acc)}
+#tqzModal.stk .qtime{height:14px;border:2.5px solid var(--ink);background:linear-gradient(90deg,#FF6B35,#FFCA3A,#8AC926)}
+#tqzModal.stk .qtime i{background:#fff}
+#tqzModal.stk .qch button{border:2.5px solid var(--ink);box-shadow:3px 3px 0 var(--ink);color:var(--ink)}
+#tqzModal.stk .qch button:nth-child(1){background:#FFB899}
+#tqzModal.stk .qch button:nth-child(2){background:#A9CBFF}
+#tqzModal.stk .qch button:nth-child(3){background:#C6EB8F}
+#tqzModal.stk .qch button:nth-child(4){background:#FFE38A}
+#tqzModal.stk .qch button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+#tqzModal.stk .qch button b{background:#fff;border:2px solid var(--ink);color:var(--ink);line-height:24px}
+#tqzModal.stk .qch button.ok{background:#2F9E44;color:#fff;border-color:var(--ink)}
+#tqzModal.stk .qch button.ok::after{content:' ✔'}
+#tqzModal.stk .qch button.no{background:#E03131;color:#fff;border-color:var(--ink)}
+#tqzModal.stk .qexp{color:var(--mut)}
+/* ---------- 🧠 퀴즈 모드 (v9) ---------- */
+#tqzModal{z-index:58}
+#tqzModal.stk .mbox{width:min(720px,96vw);background:var(--tb,#FFF6E5);border-top:10px solid var(--tc,var(--o))}
+#tqzModal.stk .qcat{background:var(--tc,var(--b))}
+.tqTop{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700}
+.tqProg{font-size:20px;color:var(--ink)}
+.tqFlag{display:flex;justify-content:center;margin:12px 0 0}
+.tqFlag img{height:clamp(110px,22vh,170px);max-width:92%;object-fit:contain;border:2px solid #c9c9c9;border-radius:6px;background:#fff;box-shadow:3px 3px 0 var(--ink)}
+.tqSrc{margin-top:6px;font-size:12.5px;color:#6b6b6b;word-break:break-all}
+.tqBtns{display:flex;align-items:center;gap:10px;margin-top:10px}
+.tqEnd{text-align:center;padding:8px 0}
+.tqBig{font-size:clamp(46px,12vw,72px);color:var(--tc,var(--o));line-height:1.1;margin:6px 0}
+.tqBadge{display:inline-block;background:var(--y);border:2.5px solid var(--ink);border-radius:999px;padding:6px 14px;font-weight:800;margin:6px 4px;box-shadow:2px 2px 0 var(--ink)}
+.tqTp{font-size:22px;font-weight:800;margin:12px 0 4px}
+.tqNote{color:var(--mut);margin:4px 0}
+.tqe{font-style:normal}
+.tqTabIc{font-style:normal;font-size:20px;line-height:1}
+.tqModes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tqMode{background:#fff;border:2.5px solid var(--ink);border-radius:16px;box-shadow:4px 4px 0 var(--ink);padding:14px;text-align:left;color:var(--ink)}
+.tqMode.on{background:#FFF1C2;outline:3px solid var(--o)}
+.tqMode .t{font-size:22px}.tqMode .d{margin:6px 0;line-height:1.5;font-size:14.5px}.tqMode .r{font-size:13px;color:var(--mut);line-height:1.5}
+.tqThemes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.tqTheme{background:var(--tb);border:2.5px solid var(--ink);border-radius:16px;box-shadow:4px 4px 0 var(--ink);padding:14px 10px;text-align:center;color:var(--ink);border-top:8px solid var(--tc)}
+.tqTheme:active,.tqMode:active{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--ink)}
+.tqTheme .ic{font-size:40px;line-height:1.1}.tqTheme .nm{font-size:20px;margin-top:4px}.tqTheme .sb{font-size:13px;color:#555;margin-top:2px}.tqTheme .dc{margin-top:6px;letter-spacing:2px}
+.tqHallMini{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+.tqSeg{display:flex;gap:8px;margin:2px 0 12px;flex-wrap:wrap}
+.tqSeg button{flex:1;min-width:120px;background:#fff;border:2.5px solid var(--ink);border-radius:999px;padding:8px 12px;font-weight:800;color:var(--ink)}
+.tqSeg button.on{background:var(--o);color:#fff}
+.tqSeg.big button{font-size:16px;padding:10px 12px}
+.tqMe{margin:4px 0 0;padding:8px 12px;border:2px dashed var(--ink);border-radius:12px;background:#fff;font-size:14.5px}
+@media (max-width:560px){.tqModes{grid-template-columns:1fr}.tqThemes{grid-template-columns:1fr 1fr}}
 .fi{background-image:url(assets/ui/icons.webp);background-size:1000% 800%}
 .fi[data-e="✈"]{background-position:0% 0%}
 .fi[data-e="🏰"]{background-position:11.11% 0%}
@@ -473,6 +523,7 @@ SOFTWARE
     <button class="tab on" data-tab="main"><i class="fi" data-e="⭐"></i><span>메인<span class="lg"> 게임</span></span></button>
     <button class="tab" data-tab="mini"><i class="fi" data-e="🎲"></i><span>미니<span class="lg"> 게임</span></span></button>
     <button class="tab" data-tab="one"><i class="fi" data-e="🕹"></i><span>원클릭<span class="lg"> 게임</span></span></button>
+    <button class="tab" data-tab="quiz"><i class="tqTabIc">🧠</i><span>퀴즈<span class="lg"> 모드</span></span></button>
     <button class="tab" data-tab="team"><i class="fi" data-e="🤝"></i><span>우리 모둠</span></button>
     <button class="tab" data-tab="shop"><i class="fi" data-e="💪"></i><span>강화소</span></button>
     <button class="tab" data-tab="rank"><i class="fi" data-e="🏅"></i><span>순위</span></button>
@@ -508,6 +559,7 @@ SOFTWARE
 <!-- ============ 모달 ============ -->
 <div class="modal stk" id="modal"><div class="mbox" id="mbox"></div></div>
 <div class="modal stk" id="quizModal"><div class="mbox" id="qbox"></div></div>
+<div class="modal stk" id="tqzModal"><div class="mbox" id="tqbox"></div></div>
 <div id="toast"></div>
 
 <script>
@@ -538,7 +590,7 @@ const HAS_GAS = !!(CONFIG.apiUrl && /^https:\/\//.test(CONFIG.apiUrl));   // 서
 const S = { token: null, me: null, boot: null, state: null, muted: false, tab: 'main', teacherPw: null };
 
 /** 읽기 전용 함수 → GET, 나머지(저장·비밀번호 포함) → POST */
-const API_READ = { getState: 1, getRanking: 1, getRaid: 1, getTeamSlots: 1, roomList: 1, roomGet: 1 };
+const API_READ = { getState: 1, getRanking: 1, getRaid: 1, getTeamSlots: 1, roomList: 1, roomGet: 1, getQuizHall: 1 };
 
 /** 서버 한 번 부르기 (fetch). 성공 → 결과, 실패 → Error(메시지) */
 async function apiFetch_(fn, args) {
@@ -688,6 +740,19 @@ const Mock = (() => {
     ['체육', 2, '윗몸 앞으로 굽히기로 측정하는 체력 요소는?', ['유연성', '근력', '민첩성', '심폐지구력'], ''],
     ['안전', 2, '발목을 삐었을 때 알맞은 처치는?', ['쉬고 얼음찜질', '뜨거운 찜질', '계속 달리기', '세게 주무르기'], '']
   ].map((q, i) => ({ id: 'Q' + (i + 1), cat: q[0], diff: q[1], text: q[2], choices: q[3], answer: 0, exp: q[4] }));
+  const TQH = {};
+  const TQB = [
+    ['SEA-01', '바다 상식', 1, '문어의 심장은 몇 개일까?', ['1개', '2개', '3개', '8개'], 2, '아가미 심장 2개 + 온몸 심장 1개', ''],
+    ['SEA-02', '바다 상식', 2, '문어의 피는 무슨 색일까?', ['빨간색', '파란색', '초록색', '투명'], 1, '구리가 든 헤모시아닌 때문', ''],
+    ['SEA-03', '바다 상식', 1, '물에 빠진 친구를 봤을 때 가장 먼저 할 일은?', ['바로 뛰어든다', '크게 알리고 119에 신고한다', '모른 척한다', '사진을 찍는다'], 1, '함께 빠질 수 있어요', ''],
+    ['FLAG-01', '국기 상식', 1, '이 국기는 어느 나라의 국기일까요?', ['중국', '몽골', '대한민국', '일본'], 2, '태극기', 'kr.svg'],
+    ['FLAG-02', '국기 상식', 1, '이 국기는 어느 나라의 국기일까요?', ['방글라데시', '팔라우', '일본', '대한민국'], 2, '흰 바탕 빨간 원', 'jp.svg'],
+    ['FLAG-03', '국기 상식', 2, '이 국기는 어느 나라의 국기일까요?', ['스웨덴', '노르웨이', '덴마크', '스위스'], 3, '정사각형 국기', 'ch.svg'],
+    ['WOW-01', '놀라운 상식', 1, '기린의 목뼈는 몇 개일까?', ['7개', '12개', '20개', '30개'], 0, '사람과 같은 7개', '데모'],
+    ['WOW-02', '놀라운 상식', 2, '달은 해마다 지구에서 어떻게 될까?', ['약 3.8cm 멀어진다', '가까워진다', '그대로다', '1m 멀어진다'], 0, '레이저로 잰 값', '데모'],
+    ['BODY-01', '내 몸 탐험', 1, '우리 몸에서 가장 큰 근육은?', ['큰볼기근', '이두근', '종아리근', '혀'], 0, '엉덩이 근육', ''],
+    ['BODY-02', '내 몸 탐험', 2, '근육과 뼈를 이어 주는 것은?', ['인대', '힘줄(건)', '연골', '신경'], 1, '힘줄이 뼈를 당겨요', '']
+  ].map(q => ({ id: q[0], theme: q[1], diff: q[2], text: q[3], choices: q[4], answer: q[5], exp: q[6], img: q[7] && q[7].endsWith('.svg') ? q[7] : '', src: q[7] && !q[7].endsWith('.svg') ? q[7] : '' }));
   const pack = q => { const ch = q.choices.map((t, i) => ({ t, ok: i === q.answer })).sort(() => Math.random() - .5); const a = ch.findIndex(c => c.ok); const r = ri(7, 96); return { id: q.id, cat: q.cat, diff: q.diff, text: q.text, choices: ch.map(c => c.t), r, a: (a + r) % ch.length, exp: q.exp }; };
   const tok = s => s.no + ':demo';
   const who = t => studs.find(s => tok(s) === t) || (() => { throw new Error('AUTH'); })();
@@ -714,6 +779,25 @@ const Mock = (() => {
     raidHit(t, dmg) { const s = who(t); const tm = teamOf(s.cls, s.team); tm.raidHp -= dmg; let killed = false, bonus = 0; if (tm.raidHp <= 0) { killed = true; bonus = 20 + tm.raidLv * 10; tm.bonus += bonus; tm.raidLv++; tm.raidMax = Math.round(6000 * Math.pow(tm.raidLv, 1.35)); tm.raidHp = tm.raidMax; } tm.log.unshift({ n: s.name, d: dmg, k: killed }); tm.log = tm.log.slice(0, 12); return { ok: true, dmg, killed, bonus, raid: { lv: tm.raidLv, hp: tm.raidHp, max: tm.raidMax, log: tm.log } }; },
     getRaid(t) { const s = who(t); const tm = teamOf(s.cls, s.team); if (!tm.log.length) tm.log = [{ n: '학생3', d: 1200 }, { n: '학생5', d: 870 }]; return { ok: true, raid: { lv: tm.raidLv, hp: tm.raidHp, max: tm.raidMax, log: tm.log } }; },
     getRanking(t, cls) { return ranking(t ? who(t).cls : (cls || '')); },
+    // 🧠 퀴즈 모드 (데모용 문제 몇 개 — 실제 문제 120개는 구글 시트 '테마퀴즈')
+    getThemeQuizzes(t, theme, n, diff, ex) { who(t); const skip = ex || []; const list = TQB.filter(q => (theme === 'mix' || q.theme === theme) && skip.indexOf(q.id) < 0).sort(() => Math.random() - .5).sort((a, b) => diff ? Math.abs(a.diff - diff) - Math.abs(b.diff - diff) : 0); return { ok: true, left: list.length, quizzes: list.slice(0, n).map(q => Object.assign(pack(Object.assign({ cat: q.theme }, q)), { theme: q.theme, src: q.src, img: q.img })) }; },
+    submitThemeQuiz(t, mode, theme, res) { const s = who(t); const pe = {}; Q.forEach(q => pe[q.id] = q); let c = 0, streak = 0, tp = 0, rev = false, end = false, fast = 0, solved = 0;
+      for (let i = 0; i < res.length && !end; i++) { const x = res[i]; if (x.rv) continue; if (mode === 'team' && solved >= 10) break; const q = TQB.find(y => y.id === x.id); if (!q) continue; solved++; const ok = x.choice === q.choices[q.answer]; const tf = ok && x.ms > 0 && x.ms < 800; if (tf) fast++;
+        if (ok && !tf) { c++; if (mode === 'gb') { streak++; tp += 4; if (streak % 10 === 0) tp += 10; } else tp += 5; }
+        else if (mode === 'gb' && !ok) { const nx = res[i + 1] || {}; const rq = nx.rv ? pe[nx.id] : null; if (!rev && rq && nx.choice === rq.choices[rq.answer]) { rev = true; i++; } else end = true; } }
+      tp = Math.min(tp, mode === 'gb' ? 80 : 50); s.tp += tp; const h = TQH[s.no] = TQH[s.no] || { best: 0, wbest: 0, wteam: 0, plays: 0 }; let nb = false, nw = false;
+      if (mode === 'gb') { if (streak > h.wbest) { h.wbest = streak; nw = true; } if (streak > h.best) { h.best = streak; nb = true; } } else { h.wteam += c; h.plays++; }
+      return { ok: true, tp, capped: false, correct: c, solved, streak, revived: rev, fast, hall: { newBest: nb, newWeek: nw, counted: mode === 'team', best: h.best, wbest: h.wbest }, me: prof(s) }; },
+    getQuizHall(t) { const me = who(t); const g = me.cls.split('-')[0];
+      const pk = f => { const rows = studs.filter(f).map(s => Object.assign({ s }, TQH[s.no] || { best: s.no % 7 * 2, wbest: s.no % 5 * 2, wteam: s.no % 4 * 3, plays: s.no % 3 }));
+        const lab = r => ({ name: r.s.name, cls: r.s.cls, clsName: clsLabel(r.s.cls), team: r.s.team, me: r.s.no === me.no });
+        const wk = rows.filter(r => r.wbest > 0).sort((a, b) => b.wbest - a.wbest), ev = rows.filter(r => r.best > 0).sort((a, b) => b.best - a.best);
+        const iw = wk.findIndex(r => r.s.no === me.no), ie = ev.findIndex(r => r.s.no === me.no); const tm = {};
+        rows.filter(r => r.plays > 0).forEach(r => { const k = r.s.cls + r.s.team; tm[k] = tm[k] || { cls: r.s.cls, clsName: clsLabel(r.s.cls), team: r.s.team, score: 0, played: 0, members: studs.filter(x => x.cls === r.s.cls && x.team === r.s.team).length }; tm[k].score += r.wteam; tm[k].played++; });
+        const teams = Object.values(tm).map(x => Object.assign(x, { bonus: x.played >= x.members ? 10 : 0, mine: x.cls === me.cls && x.team === me.team })).map(x => Object.assign(x, { total: x.score + x.bonus })).sort((a, b) => b.total - a.total);
+        return { week: wk.slice(0, 10).map(r => Object.assign(lab(r), { v: r.wbest })), weekMe: iw >= 0 ? { rank: iw + 1, v: wk[iw].wbest } : null, ever: ev.slice(0, 10).map(r => Object.assign(lab(r), { v: r.best })), everMe: ie >= 0 ? { rank: ie + 1, v: ev[ie].best } : null, teams }; };
+      const d = new Date(), wk = new Date(d - ((d.getDay() + 6) % 7) * 864e5);
+      return { ok: true, week: '' + wk.getFullYear() + ('0' + (wk.getMonth() + 1)).slice(-2) + ('0' + wk.getDate()).slice(-2), cls: me.cls, clsName: clsLabel(me.cls), grade: g, myClass: pk(s => s.cls === me.cls), myGrade: pk(s => s.cls.split('-')[0] === g), modes: { gb: { cap: 80, daily: 400 }, team: { cap: 50, daily: 250, plays: 3 } }, today: { gb: 0, team: 0 } }; },
     eventSubmit(t, id, ans) { const s = who(t); evDone[id + '_' + s.no] = 1; return this.submitQuiz(t, ans); },
     roomList(t, game) { return Object.values(rooms).filter(r => r.game === game && r.status !== 'end').map(r => ({ id: r.id, title: r.title, players: r.players, max: r.max, status: r.status })); },
     roomCreate(t, game, max) { const s = who(t); const id = Math.random().toString(36).slice(2, 8).toUpperCase(); rooms[id] = { id, game, max, status: 'wait', ver: 1, title: s.name + '의 방', players: [{ no: s.no, name: s.name, team: s.team }], state: null }; const bot = studs[ri(1, 30)]; setTimeout(() => { if (rooms[id] && rooms[id].status === 'wait') { rooms[id].players.push({ no: bot.no, name: bot.name + '(데모봇)', team: bot.team, bot: true }); rooms[id].ver++; } }, 2500); return rooms[id]; },
@@ -1160,6 +1244,187 @@ function gameInfo(id) {
   $('#giGo').onclick = () => { closeModal(); launch(id); };
 }
 
+/* =========================================================
+ *  🧠 퀴즈 모드 (v9) — 혼자 푸는 테마 퀴즈 (골든벨 생존 · 모둠 대항전) + 명예의 전당
+ *  서버: getThemeQuizzes / submitThemeQuiz / getQuizHall  (Code.gs '🧠 퀴즈 모드')
+ * ========================================================= */
+const TQ_THEMES = [
+  { k: '바다 상식', ic: '🌊', sub: '바다 생물 · 생존수영', deco: '🐙🐬🦈🐢', col: '#3A86FF', bg: '#DCEBFF' },
+  { k: '국기 상식', ic: '🚩', sub: '이 국기는 어느 나라?', deco: '🌍🗺️', col: '#E03131', bg: '#FFE3E3' },
+  { k: '놀라운 상식', ic: '💡', sub: '진짜야? 근거 있는 상식', deco: '❓✨', col: '#F08C00', bg: '#FFF1C2' },
+  { k: '내 몸 탐험', ic: '💪', sub: '근육 · 운동생리', deco: '🫀🦴', col: '#2F9E44', bg: '#DFF5E1' },
+  { k: 'mix', ic: '🎲', sub: '4가지 테마 섞어서', deco: '🌊🚩💡💪', col: '#7048E8', bg: '#EDE7FF', nm: '섞어서 도전' }
+];
+const TQ_SEC = 15;
+const tqTheme = k => TQ_THEMES.find(t => t.k === k) || TQ_THEMES[4];
+const tqIco = e => (FI_KEYS.has(String(e).replace(/️/g, '')) ? ico(e) : `<span class="tqe">${e}</span>`);
+
+const TQ = {
+  mode: 'gb', hall: null, busy: false,
+  render(p) {
+    const H = this.hall;
+    const td = H ? H.today : { gb: 0, team: 0 }, md = H ? H.modes : { gb: { cap: 80, daily: 400 }, team: { cap: 50, daily: 250, plays: 3 } };
+    const mine = H && H.myClass ? H.myClass.everMe : null;
+    p.innerHTML = `<div class="sec jua">🧠 퀴즈 모드 <small>혼자 푸는 테마 퀴즈 · 문제당 ${TQ_SEC}초 · 게임 속 퀴즈(체육·건강)와는 따로예요</small></div>
+      <div class="tqModes">
+        <button class="tqMode ${this.mode === 'gb' ? 'on' : ''}" data-m="gb"><div class="t jua">🔔 골든벨 생존</div>
+          <div class="d">틀릴 때까지 계속! 갈수록 어려워져요.<br>처음 틀리면 <b>패자부활 1번</b> (체육·건강 문제를 맞히면 계속)</div>
+          <div class="r">정답 4TP · 10연속마다 +10 · 1판 최대 ${md.gb.cap}TP<br>오늘 ${td.gb} / ${md.gb.daily} TP</div></button>
+        <button class="tqMode ${this.mode === 'team' ? 'on' : ''}" data-m="team"><div class="t jua">🤝 모둠 대항전</div>
+          <div class="d">10문제! 맞힌 개수가 <b>우리 모둠 이번 주 점수</b>로 더해져요.<br>모둠원 전원이 참여하면 보너스 +10</div>
+          <div class="r">정답 5TP · 1판 최대 ${md.team.cap}TP · 모둠 점수는 하루 ${md.team.plays}판까지<br>오늘 ${td.team} / ${md.team.daily} TP</div></button>
+      </div>
+      <div class="sec jua" style="margin-top:14px">테마 고르기 <small>누르면 바로 시작해요</small></div>
+      <div class="tqThemes">${TQ_THEMES.map(t => `<button class="tqTheme" data-t="${t.k}" style="--tc:${t.col};--tb:${t.bg}">
+          <div class="ic">${t.ic}</div><div class="nm jua">${t.nm || t.k}</div><div class="sb">${t.sub}</div><div class="dc">${t.deco}</div></button>`).join('')}</div>
+      <div class="box tqHallMini"><div>🏆 <b>내 골든벨 최고 기록</b> ${mine ? `<b style="color:var(--o)">${mine.v}연속</b> (우리 반 ${mine.rank}위)` : '아직 없어요'}</div>
+        <div class="sp"></div><button class="btn sm y jua" id="tqHallGo">명예의 전당 ▶</button></div>`;
+    $$('#pane .tqMode').forEach(b => b.onclick = () => { SFX.tap(); this.mode = b.dataset.m; this.render(p); });
+    $$('#pane .tqTheme').forEach(b => b.onclick = () => { SFX.tap(); this.play(this.mode, b.dataset.t); });
+    $('#tqHallGo').onclick = () => { S.tab = 'rank'; S.rankView = 'quiz'; renderTab(); };
+    if (!H) api('getQuizHall', S.token).then(h => { if (h && h.ok) { this.hall = h; if (S.tab === 'quiz' && !this.busy) this.render(p); } }).catch(() => { });
+  },
+
+  /** 문제 화면 한 개를 보여 주고 답을 받음 → {choice, ms, ok, k} (k=-1 시간초과, -2 그만하기) */
+  ask(q, head) {
+    return new Promise(done => {
+      const t = tqTheme(q.theme || head.theme);
+      const box = $('#tqbox');
+      box.style.setProperty('--tc', t.col); box.style.setProperty('--tb', t.bg);
+      const ans = ((q.a - q.r) % q.choices.length + q.choices.length) % q.choices.length;
+      box.innerHTML = `
+        <div class="tqTop"><span class="qcat">${head.rv ? '💪 패자부활' : t.ic + ' ' + esc(q.theme || t.k)}</span><span class="jua tqProg">${head.prog}</span>
+          <span class="qstar">${'★'.repeat(q.diff)}${'☆'.repeat(3 - q.diff)}</span></div>
+        ${head.rv ? '<div class="qctx">체육·건강 문제를 맞히면 골든벨이 이어져요!</div>' : ''}
+        <div class="qtime"><i id="tqbar"></i></div>
+        ${q.img ? `<div class="tqFlag"><img src="assets/flags/${encodeURIComponent(q.img)}" alt="국기 그림"></div>` : ''}
+        <div class="qtxt">${esc(q.text)}</div>
+        <div class="qch">${q.choices.map((c, k) => `<button data-k="${k}"><b>${k + 1}</b>${esc(c)}</button>`).join('')}</div>
+        <div class="qexp" id="tqexp"></div>
+        <div class="tqBtns"><button class="btn sm d" id="tqQuit">그만하기</button><div class="sp"></div><button class="btn y jua" id="tqNext" style="visibility:hidden">다음 ▶</button></div>`;
+      let t0 = Date.now(), hiddenAt = null, answered = false, raf = 0, timer = 0;
+      const onVis = () => { if (document.visibilityState === 'hidden') hiddenAt = Date.now(); else if (hiddenAt) { t0 += Date.now() - hiddenAt; hiddenAt = null; } };
+      document.addEventListener('visibilitychange', onVis);
+      const end = r => { document.removeEventListener('visibilitychange', onVis); clearInterval(timer); cancelAnimationFrame(raf); done(r); };
+      const finish = k => {
+        if (answered) return; answered = true; clearInterval(timer); cancelAnimationFrame(raf);
+        const ok = k === ans, ms = Date.now() - t0;
+        $$('#tqbox .qch button').forEach((b, kk) => { if (kk === ans) b.classList.add('ok'); else if (kk === k) b.classList.add('no'); b.disabled = true; });
+        ok ? SFX.ok() : SFX.no();
+        const src = q.src ? `<div class="tqSrc">📚 근거: ${esc(String(q.src).replace(/https?:\/\/\S+/g, '').trim() || '출처 링크')}</div>` : '';
+        $('#tqexp').innerHTML = (ok ? '⭕ <b style="color:#2F9E44">정답!</b> ' : (k < 0 ? '⏰ <b style="color:#E03131">시간 초과</b> ' : '❌ <b style="color:#E03131">오답</b> ')) + esc(q.exp || '') + src;
+        const res = { choice: k >= 0 ? q.choices[k] : '', ms, ok, k };
+        const nx = $('#tqNext'); nx.style.visibility = 'visible'; nx.textContent = head.lastLabel && !ok ? head.lastLabel : '다음 ▶';
+        let auto = setTimeout(() => end(res), ok ? 2600 : 4200);
+        nx.onclick = () => { clearTimeout(auto); end(res); };
+        $('#tqQuit').onclick = () => { clearTimeout(auto); end(Object.assign(res, { quit: true })); };
+      };
+      $$('#tqbox .qch button').forEach(b => b.onclick = () => finish(+b.dataset.k));
+      $('#tqQuit').onclick = () => { if (!answered && confirm('그만할까요? 지금까지 맞힌 만큼 기록돼요.')) { answered = true; end({ choice: '', ms: 0, ok: false, k: -2, quit: true }); } };
+      const bar = $('#tqbar');
+      const paint = () => { if (answered) return; if (!hiddenAt) bar.style.transform = `scaleX(${clamp((Date.now() - t0) / (TQ_SEC * 1000), 0, 1)})`; raf = requestAnimationFrame(paint); };
+      raf = requestAnimationFrame(paint);
+      timer = setInterval(() => { if (!hiddenAt && Date.now() - t0 >= TQ_SEC * 1000) finish(-1); }, 100);
+    });
+  },
+
+  async play(mode, theme) {
+    if (this.busy) return; this.busy = true;
+    const t = tqTheme(theme);
+    $('#tqzModal').classList.add('on');
+    $('#tqbox').innerHTML = `<div class="qctx">${t.ic} ${t.nm || t.k} · ${mode === 'gb' ? '🔔 골든벨 생존' : '🤝 모둠 대항전'}</div><div style="text-align:center;padding:30px">문제 불러오는 중...</div>`;
+    const results = [], seen = [];
+    let queue = [], streak = 0, revived = false, correct = 0, done = false, exhausted = false;
+    const diffNow = () => mode === 'gb' ? (streak < 5 ? 1 : streak < 12 ? 2 : 3) : 0;
+    const fetchMore = async n => {
+      const r = await api('getThemeQuizzes', S.token, theme, n, diffNow(), seen).catch(() => null);
+      if (!r || !r.ok) return false;
+      r.quizzes.forEach(q => { if (seen.indexOf(q.id) < 0) { seen.push(q.id); queue.push(q); } });
+      if (!r.quizzes.length) exhausted = true;
+      return true;
+    };
+    if (!await fetchMore(mode === 'gb' ? 3 : 10) || !queue.length) { toast('문제를 불러오지 못했어요. 잠시 후 다시!'); return this.close(); }
+    const total = mode === 'team' ? Math.min(10, queue.length) : 0;
+    let n = 0;
+    while (!done) {
+      if (mode === 'gb' && queue.length < 2 && !exhausted) await fetchMore(3);
+      const q = queue.shift();
+      if (!q || (mode === 'team' && n >= total)) break;
+      n++;
+      const r = await this.ask(q, { theme, prog: mode === 'gb' ? `🔔 ${streak}연속 · ${n}번째` : `${n} / ${total}` });
+      if (r.k === -2) break;
+      results.push({ id: q.id, choice: r.choice, ms: r.ms });
+      if (r.ok) { correct++; streak++; }
+      else if (mode === 'gb') {
+        if (!revived && !r.quit) {
+          const pe = await api('getQuizzes', S.token, 1, 0).catch(() => null);
+          const rq = pe && pe.quizzes && pe.quizzes[0];
+          if (rq) {
+            const rr = await this.ask(Object.assign({}, rq, { theme: rq.cat }), { theme, rv: true, prog: '마지막 찬스!' });
+            results.push({ id: rq.id, choice: rr.choice, ms: rr.ms, rv: 1 });
+            if (rr.ok) { revived = true; toast('💪 패자부활 성공! 골든벨 계속!'); if (!rr.quit) continue; }
+          }
+        }
+        done = true;
+      }
+      if (r.quit) break;
+    }
+    // 서버 채점·저장 (3번까지 재시도)
+    $('#tqbox').innerHTML = `<div style="text-align:center;padding:30px">기록 저장 중...</div>`;
+    let res = null;
+    for (let k = 0; k < 3 && !res; k++) { res = await api('submitThemeQuiz', S.token, mode, theme, results).catch(() => null); if (!res) await sleep(1200 + k * 1200); }
+    if (res && res.ok) { S.me = res.me; refreshTop(); this.hall = null; }
+    this.showEnd(mode, theme, res, { correct, n: results.filter(x => !x.rv).length, exhausted: mode === 'gb' && !done && exhausted && !queue.length });
+  },
+
+  showEnd(mode, theme, res, loc) {
+    const t = tqTheme(theme);
+    const ok = res && res.ok;
+    const h = ok ? res.hall : {};
+    const big = mode === 'gb' ? `${ok ? res.streak : loc.correct}연속` : `${ok ? res.correct : loc.correct} / ${loc.n}`;
+    $('#tqbox').innerHTML = `<div class="qctx">${t.ic} ${t.nm || t.k} · ${mode === 'gb' ? '🔔 골든벨 생존' : '🤝 모둠 대항전'}</div>
+      <div class="tqEnd">
+        <div class="jua tqBig">${big}</div>
+        ${loc.exhausted ? '<div class="tqBadge">🏁 이 테마 문제를 모두 맞혔어요! 완주!</div>' : ''}
+        ${ok && h.newBest ? '<div class="tqBadge">🎉 내 역대 최고 기록!</div>' : ok && h.newWeek ? '<div class="tqBadge">✨ 이번 주 내 최고 기록!</div>' : ''}
+        ${ok && res.revived ? '<div class="tqNote">💪 패자부활 성공한 판이에요</div>' : ''}
+        <div class="tqTp">${ok ? `🏆 +${res.tp} TP${res.capped ? ' <small>(오늘 퀴즈 TP 상한 도달)</small>' : ''}` : '⚠️ 서버에 저장하지 못했어요. 인터넷을 확인해 주세요'}</div>
+        ${ok && mode === 'team' ? `<div class="tqNote">${h.counted ? `🤝 우리 모둠 점수 +${res.correct}` : '오늘 모둠 점수 반영은 3판까지라 이번 판은 TP만 받았어요'}</div>` : ''}
+        ${ok && res.fast ? `<div class="tqNote">⚡ 너무 빨리 누른 답 ${res.fast}개는 점수에서 빠졌어요</div>` : ''}
+      </div>
+      <div class="mbtns"><button class="btn d" id="tqHome">퀴즈 탭으로</button><button class="btn" id="tqHall">🏆 명예의 전당</button><button class="btn y jua" id="tqAgain">다시 도전 ▶</button></div>`;
+    ok && (h.newBest || h.newWeek) ? SFX.up() : SFX.tap();
+    $('#tqHome').onclick = () => this.close();
+    $('#tqHall').onclick = () => { this.close(); S.tab = 'rank'; S.rankView = 'quiz'; renderTab(); };
+    $('#tqAgain').onclick = () => { this.busy = false; this.play(mode, theme); };
+  },
+  close() { $('#tqzModal').classList.remove('on'); this.busy = false; if (S.tab === 'quiz') renderTab(); },
+
+  /** 순위 탭 안 '🏆 퀴즈 명예의 전당' */
+  renderHall(p) {
+    p.querySelector('#rkBody').innerHTML = '<div class="box">명예의 전당 불러오는 중...</div>';
+    api('getQuizHall', S.token).then(h => {
+      if (!h || !h.ok) throw 0;
+      this.hall = h;
+      const sc = S.hallScope || 'cls', D = sc === 'cls' ? h.myClass : h.myGrade;
+      const wk = String(h.week || ''), wkLab = wk ? `${+wk.slice(4, 6)}월 ${+wk.slice(6, 8)}일(월)부터` : '';
+      const row = (r, i, unit) => `<div class="rankRow ${r.me || r.mine ? 'me' : ''}"><div class="no">${['🥇', '🥈', '🥉'].map(ico)[i] || (i + 1)}</div>
+        <div>${esc(r.name || r.team)} <small style="color:var(--mut)">${sc === 'grade' ? esc(r.clsName) + ' · ' : ''}${r.name ? esc(r.team) : (r.played + '/' + r.members + '명 참여' + (r.bonus ? ' · 전원참여 +' + r.bonus : ''))}</small></div>
+        <div class="jua" style="font-size:24px;color:var(--o)">${r.v != null ? r.v : r.total}<small style="font-size:13px"> ${unit}</small></div></div>`;
+      const meLine = (m, unit) => m ? `<div class="tqMe">내 순위 <b>${m.rank}위</b> · ${m.v}${unit}</div>` : `<div class="tqMe">아직 기록이 없어요. 퀴즈 탭에서 도전!</div>`;
+      p.querySelector('#rkBody').innerHTML = `
+        <div class="tqSeg"><button class="${sc === 'cls' ? 'on' : ''}" data-s="cls">우리 반 (${esc(h.clsName)})</button><button class="${sc === 'grade' ? 'on' : ''}" data-s="grade">${esc(h.grade)}학년 전체</button></div>
+        <div class="sec jua">🔔 골든벨 이번 주 TOP 10 <small>${wkLab} · 매주 월요일 새로 시작</small></div>
+        ${D.week.length ? D.week.map((r, i) => row(r, i, '연속')).join('') : '<div class="box" style="color:var(--mut)">이번 주 첫 기록의 주인공이 되어 보세요!</div>'}${meLine(D.weekMe, '연속')}
+        <div class="sec jua" style="margin-top:18px">🏛️ 역대 기록 TOP 10 <small>지금까지 가장 오래 버틴 기록</small></div>
+        ${D.ever.length ? D.ever.map((r, i) => row(r, i, '연속')).join('') : '<div class="box" style="color:var(--mut)">아직 기록이 없어요</div>'}${meLine(D.everMe, '연속')}
+        <div class="sec jua" style="margin-top:18px">🤝 모둠 대항전 이번 주 순위 <small>맞힌 개수 합 · 한 사람 하루 3판까지 반영 · 모둠원 전원 참여 +10</small></div>
+        ${D.teams.length ? D.teams.map((r, i) => row(r, i, '점')).join('') : '<div class="box" style="color:var(--mut)">이번 주 모둠 대항전 기록이 아직 없어요</div>'}`;
+      $$('#rkBody .tqSeg button').forEach(b => b.onclick = () => { S.hallScope = b.dataset.s; SFX.tap(); this.renderHall(p); });
+    }).catch(() => { const b = p.querySelector('#rkBody'); if (b) b.innerHTML = '<div class="box">명예의 전당을 불러오지 못했어요. 잠시 후 다시!</div>'; });
+  }
+};
+
 function renderTab(soft) {
   $$('.tab').forEach(t => t.classList.toggle('on', t.dataset.tab === S.tab));
   const p = $('#pane');
@@ -1214,13 +1479,19 @@ function renderTab(soft) {
       renderTab();
     });
     $('#shopQuiz').onclick = async () => { await Quiz.ask(3, { ctx: '강화소', title: '💎 강화석 퀴즈', flush: true, diff: 0 }); setTimeout(renderTab, 1200); };
+  } else if (S.tab === 'quiz') {
+    TQ.render(p);
   } else if (S.tab === 'team') {
     renderTeamTab(p, soft);
   } else if (S.tab === 'rank') {
-    p.innerHTML = '<div class="box">순위 불러오는 중...</div>';
+    const rv = S.rankView === 'quiz' ? 'quiz' : 'team';
+    p.innerHTML = `<div class="tqSeg big"><button class="${rv === 'team' ? 'on' : ''}" data-rv="team">🏅 모둠·개인 순위</button><button class="${rv === 'quiz' ? 'on' : ''}" data-rv="quiz">🏆 퀴즈 명예의 전당</button></div><div id="rkBody"><div class="box">순위 불러오는 중...</div></div>`;
+    $$('#pane [data-rv]').forEach(b => b.onclick = () => { S.rankView = b.dataset.rv; SFX.tap(); renderTab(); });
+    if (rv === 'quiz') { TQ.renderHall(p); if (soft) p.scrollTop = sc; return; }
+    const rkB = p.querySelector('#rkBody');
     api('getRanking', S.token).then(rk => {
       const max = Math.max(1, ...rk.teams.map(t => t.total));
-      p.innerHTML = `<div class="sec jua">🏅 모둠 순위 <small>계산: 개인 TP ${rk.mode} + 팀 보너스 TP</small></div>
+      rkB.innerHTML = `<div class="sec jua">🏅 모둠 순위 <small>계산: 개인 TP ${rk.mode} + 팀 보너스 TP</small></div>
         ${rk.teams.map((t, i) => `<div class="rankRow ${t.name === S.me.team ? 'me' : ''}"><div class="no">${['🥇', '🥈', '🥉'].map(ico)[i] || (i + 1)}</div>
           <div><div class="jua" style="font-size:20px">${esc(t.name)} <small style="color:var(--mut);font-family:Noto Sans KR;font-size:13px">MVP ${esc(t.mvp)} · 팀보너스 ${t.bonus} · 레이드 Lv${t.raidLv} · 오늘 참여 ${t.played}명</small></div>
           <div class="tbar" style="width:${Math.max(4, t.total / max * 100)}%"></div></div>
@@ -1239,7 +1510,7 @@ function renderTab(soft) {
         }).join('')}
         </div>
         ${rk.unassigned && rk.unassigned.length ? `<div class="box" style="margin-top:10px"><b>모둠 미배정</b> <small style="color:var(--mut)">${rk.unassigned.length}명</small><div style="margin-top:4px;font-size:14px">${rk.unassigned.map(m => esc(typeof m === 'string' ? m : m.name)).join(', ')}</div></div>` : ''}`;
-    }).catch(() => p.innerHTML = '<div class="box">불러오기 실패</div>');
+    }).catch(() => rkB.innerHTML = '<div class="box">불러오기 실패</div>');
   }
   if (soft) p.scrollTop = sc;
 }
