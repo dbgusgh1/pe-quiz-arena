@@ -1630,9 +1630,9 @@ async function reviveQuiz(name) {
 /** 스테이지 시작 강화 퀴즈 */
 /** 스테이지 → 문제 난이도: 1~2스테이지 ★, 3~5스테이지 ★★, 6스테이지부터 ★★★ */
 function stageDiff(stage) { return stage <= 2 ? 1 : stage <= 5 ? 2 : 3; }
-async function stageQuiz(name, stage, n) {
+async function stageQuiz(name, stage, n, title) {
   Quiz.curDiff = stageDiff(stage);   // 이 게임의 다른 퀴즈(부활·필살기·골드 등)도 같은 난이도로
-  return Quiz.ask(n || 3, { ctx: name + ' ' + stage + '스테이지', title: `⭐ STAGE ${stage} 시작 전 강화 퀴즈! 맞힌 만큼 강해져요` });
+  return Quiz.ask(n || 3, { ctx: name + ' ' + stage + '스테이지', title: title || `⭐ STAGE ${stage} 시작 전 강화 퀴즈! 맞힌 만큼 강해져요` });
 }
 /** 화면 중앙 큰 글씨 배너 */
 function Banner() {
@@ -1719,7 +1719,7 @@ regGame('shooter', {
     let W, H, P, bullets = [], eb = [], enemies = [], items = [], stars = [];
     let stage = 1, cleared = 0, phase = 'intro', ptime = 0, spawnT = 0, score = 0, kills = 0, wl = 1, bombs = 1, revived = false;
     let gifted = { P: 0, B: 0 };   // v8.7: 스테이지마다 선물 비행기(파워·폭탄) 한 대씩
-    let boss = null, fireT = 0, missileT = 0, wingT = 0, drag = null, busy = false, shake = 0, lasers = [];
+    let boss = null, fireT = 0, missileT = 0, wingT = 0, drag = null, busy = false, shake = 0, lasers = [], lateQuiz = false;
     let sceneryY=0, bank=0, lastX=null;
     function paintSprite(g, key, x, y, span, fallback) {
       const im = airFitnessArt[key];
@@ -1752,6 +1752,7 @@ regGame('shooter', {
         stars.forEach(s => { s.y += s.s * 60 * dt; if (s.y > H) { s.y = 0; s.x = rnd(0, W); } });
         if (busy || phase === 'intro' || phase === 'dead') return;
         ptime += dt;
+        if (lateQuiz && phase === 'wave' && ptime >= 10) { lateQuiz = false; busy = true; wlQuiz().then(() => { busy = false; }); return; }
         if (P.inv > 0) P.inv -= dt;
         // 발사
         fireT -= dt; missileT -= dt;
@@ -2056,14 +2057,18 @@ regGame('shooter', {
       busy = false;
       if (r.correct && boss) { const d = boss.maxHp * 0.22 * st.atk; boss.hp -= d; eb = []; shake = 14; SFX.boom(); fx.burst(boss.x, boss.y, '#2de2e6', 50, 360); fx.text(boss.x, boss.y, '필살기 -' + Math.round(d), '#2de2e6', 28); }
     }
-    async function startStage() {
-      phase = 'intro'; busy = true;
-      bn.show(`STAGE ${stage}`, '강화 퀴즈를 풀어 무기를 키우세요', 1.2);
-      await sleep(900);
-      if (!E.game) return;
-      const r = await stageQuiz('1945', stage, stage === 1 ? 2 : 1);   // 1스테이지만 2문제
+    async function wlQuiz() {
+      const r = await stageQuiz('1945', stage, stage === 1 ? 2 : 1, stage === 1 ? '⭐ 강화 퀴즈 타임! 맞힌 만큼 무기가 강해져요' : '');   // 1스테이지만 2문제
       wl = Math.min(MAXWL, wl + r.correct);
       if (r.correct) fx.text(W / 2, H / 2, `무기 Lv${wl}!`, '#2de2e6', 30);
+    }
+    async function startStage() {
+      phase = 'intro'; busy = true;
+      bn.show(`STAGE ${stage}`, stage === 1 ? '10초 뒤 강화 퀴즈가 나와요' : '강화 퀴즈를 풀어 무기를 키우세요', 1.2);
+      await sleep(900);
+      if (!E.game) return;
+      if (stage === 1) lateQuiz = true;   // v9.2: 1스테이지는 10초 플레이한 뒤 퀴즈
+      else await wlQuiz();
       busy = false; phase = 'wave'; ptime = 0; spawnT = 1; gifted = { P: 0, B: 0 };
       bn.show(`STAGE ${stage} · ${WAVES[(stage - 1) % WAVES.length].nm}`, `무기 Lv${wl}/${MAXWL} · 공격력 ×${(st.atk * wpow()).toFixed(2)}`, 1.8);
     }
@@ -8557,10 +8562,7 @@ regGame('rhythm', {
     // ---------- 시작 / 끝 ----------
     async function start(sIdx, d) {
       diff = d; travel = [1.9, 1.55, 1.25][d];
-      phase = 'quiz';
-      const r = await Quiz.ask(1, { ctx: '리듬 챌린지', title: '🎵 시작 전 퀴즈! 맞히면 점수 ×1.2' });
-      mult = r.correct ? 1.2 : 1;
-      if (!E.game) return;
+      mult = 1;   // v9.2: 시작 전 퀴즈 → 곡이 끝난 뒤 보너스 퀴즈 (노래 중간에 끊지 않음)
       const list = extSongs();
       if (sIdx >= SONGS.length) {
         // 외부 MR
@@ -8588,6 +8590,10 @@ regGame('rhythm', {
       const grade = fail ? 'F' : acc >= 0.95 ? 'S' : acc >= 0.85 ? 'A' : acc >= 0.7 ? 'B' : acc >= 0.5 ? 'C' : 'D';
       bn.show(fail ? '💥 체력 바닥!' : `등급 ${grade}`, `정확도 ${(acc * 100).toFixed(1)}% · 최대 콤보 ${maxCombo}`, 2.5);
       await sleep(2200);
+      if (!E.game) return;
+      const r = await Quiz.ask(1, { ctx: '리듬 챌린지', title: '🎵 보너스 퀴즈! 맞히면 점수 ×1.2' });
+      if (!E.game) return;
+      if (r.correct) { mult = 1.2; score = Math.round(score * 1.2); }
       finishGame(Object.assign(rg.result(), { title: fail ? '🎵 도전 실패' : `🎵 ${song.nm} 클리어 — ${grade}`, lines: [`퍼펙트 ${cnt.p} · 그레이트 ${cnt.g} · 굿 ${cnt.ok} · 미스 ${cnt.m}`, `정확도 ${(acc * 100).toFixed(1)}% · 최대 콤보 ${maxCombo}${mult > 1 ? ' · 퀴즈 ×1.2' : ''}`] }));
     }
     function extSongs() {
@@ -9727,7 +9733,7 @@ regGame('land', {
     const fx = FX(), bn = Banner(), st = ST();
     let W, H, grid = new Uint8Array(NC), cover, cctx, bg, bgctx, img = null, stage = 1, cleared = 0, score = 0;
     let P = { cx: GW >> 1, cy: GH - 1, dir: null, acc: 0, moving: false }, drawing = false, trail = [], tstart = -1, fuse = -1, stillT = 0;
-    let spdUp = 1, mons = [], crawlers = [], lives = 3, MAXL = 3, shields = 0, pad = { L: 0, R: 0, U: 0, D: 0 }, padSeq = 0, inv = 0, busy = true, phase = 'intro', revived = false, pct = 0, target = 0.75, stageT = 0;
+    let spdUp = 1, mons = [], crawlers = [], lives = 3, MAXL = 3, shields = 0, pad = { L: 0, R: 0, U: 0, D: 0 }, padSeq = 0, inv = 0, busy = true, phase = 'intro', revived = false, pct = 0, target = 0.75, stageT = 0, lateQuiz = false;
     let cam = { x: WW / 2, y: WH - 300, z: 0.8 }, pointers = new Map(), joy = null, pinch = null, keys = {}, fitAll = false;
     // 조작 방식: 'joy' = 조이스틱(기본, 8방향) / 'btn' = 방향 버튼. 기기에 기억해 둠
     let ctrl = 'joy'; try { ctrl = localStorage.getItem('pqa_landCtrl') || 'joy'; } catch (e) {}
@@ -9982,7 +9988,12 @@ regGame('land', {
       await sleep(1200);
       if (!E.game) return;
       Quiz.curDiff=stageDiff(stage);
-      const r=await Quiz.ask(2,{ctx:'땅따먹기 '+stage+'스테이지',title:'체육 퀴즈 · '+THEMES[(stage-1)%8].nm+' 입장전 | 정답당 이동 속도 +8% (최대 +60%)'});
+      if (stage === 1) { lateQuiz = true; busy = false; phase = 'play'; inv = 1.5; return; }   // v9.2: 1스테이지는 10초 플레이한 뒤 퀴즈
+      await landQuiz();
+      busy = false; phase = 'play';
+    }
+    async function landQuiz() {
+      const r=await Quiz.ask(2,{ctx:'땅따먹기 '+stage+'스테이지',title:'체육 퀴즈 · '+THEMES[(stage-1)%8].nm+(stage===1?' 10초 보너스':' 입장전')+' | 정답당 이동 속도 +8% (최대 +60%)'});
       // ❤️는 최대 3개: 정답이면 잃은 ❤️ 회복, 이미 가득이면 점수 보너스
       let heal = 0, bonus = 0;
       for (let k = 0; k < r.correct; k++) { if (lives < MAXL) { lives++; heal++; } else bonus += 300 * stage; }
@@ -9993,7 +10004,7 @@ regGame('land', {
       if (heal) bn.show(`❤️ 회복 +${heal}`, `지금 ❤️ ${lives}/${MAXL}${spTxt}`, 1.6);
       else if (bonus) bn.show(`⭐ 보너스 +${bonus}`, '❤️가 가득이라 점수로 받았어요' + spTxt, 1.6);
       else if (r.correct) bn.show('🏃 속도 UP!', spTxt.slice(3), 1.4);
-      busy = false; phase = 'play'; inv = 1.5 + r.correct;
+      inv = 1.5 + r.correct;
     }
     // ---------- 죽음 ----------
     async function hit(why, force) {
@@ -10093,6 +10104,7 @@ regGame('land', {
         cam.x = WW > hw * 2 ? clamp(cam.x, hw, WW - hw) : WW / 2; cam.y = WH > hh * 2 ? clamp(cam.y, hh - 40 / cam.zr, WH - hh) : WH / 2;
         if (busy || phase !== 'play') return;
         stageT += dt;
+        if (lateQuiz && stageT >= 10 && !drawing) { lateQuiz = false; busy = true; landQuiz().then(() => { busy = false; }); return; }
         // 입력 → 8방향 (조이스틱 / ◀▶ 와 ▲▼ 를 같이 누르면 대각선 / 키보드 화살표 두 개 같이)
         let dx = 0, dy = 0;
         if (!drawing && midCells.size) midCells.clear();
