@@ -21,6 +21,10 @@
 | `assets/kart/` | 카트 차 c+색코드, 코스 배경 8장 | 차는 시작 때, 배경은 지금·다음 코스 (`kartLoad`) |
 | `assets/land/` | 땅따먹기 a<단계>-<번호>, abug, poster1~8 | 지금·다음 단계 (`landLoadStage`) |
 | `assets/td/` | 디펜스 t_<타워/몬스터>, venue1~8 | 타워·몬스터는 시작 때, 맵은 지금·다음 단계 (`venueLoad`) |
+| `assets/platform/` `soap/` `road/` `flap/` `hroad/` (v10) | 헬시 점프·거품 용사·안전 등굣길·맑은 숨 비행·헬시 로드 캐릭터·적·맵 | 캐릭터·적은 시작 때, 스테이지 배경·보스는 지금·다음 스테이지 (각 게임 `artDefer`/`artStage`) |
+| `assets/archer/` (v10) | 운동용사 선수·적 9종, 방 바닥 4장, 다리 4장 | 시작 때 (합계 232KB) |
+| `assets/candy/festival.svg` (v10) | 구슬 솜사탕 축제 배경 (캔버스 CSS 배경, 구슬·솜사탕은 코드로 그림) | 시작 때 |
+| `assets/one/` (v10) | 원클릭 11종 배경 360×640 + 선수·몬스터 (1편·2편 몬스터 그림은 같은 파일) | 그 원클릭 게임 시작 때 필요한 것만 (`oneArtLoad`, 목록 `ONE_ART_NEED`) |
 | `assets/flags/` | 🧠 퀴즈 모드 국기 문제 SVG 30장 (`kr.svg` 등, 시트 `그림` 칸 이름과 같음) | 그 문제가 나올 때 |
 
 - 로비 아이콘(약 76개)은 그림 한 장 `assets/ui/icons.webp`(head에서 preload)에 들어 있음: `.fi[data-e="이모지"]`, JS에서는 `ico('이모지')`, 글자 속 이모지는 `icoText(html)`.
@@ -87,6 +91,7 @@ node --check /tmp/idx.js && cp Code.gs /tmp/Code.js && node --check /tmp/Code.js
 ## 6. 버전 기록
 
 - **v7 (헬시 로드: 진화 10단계·퇴화·버그 수정)** — 화면(`index.html`)은 v7 + GitHub Pages 연결 방식. 서버(`Code.gs`)는 v7 + API 연결부(`doGet`/`doPost`/`apiTable_`).
+- **v10 디자인** (화면·그림만, 서버 그대로) — ChatGPT 디자인 반영: 메인 7종(헬시 점프 `platform`·운동용사 `archer`·거품 용사 `soap`·헬시 로드 `hroad`·안전 등굣길 `road`·맑은 숨 비행 `flap`·구슬 솜사탕 `candy`) + 원클릭 11종(`ob_*`). v7 기준 디자인을 v9.2 위에 3-way 병합(v8 정수 흔들림 등 유지). 그림은 base64 대신 `assets/<게임>/`·`assets/one/` webp로 분리, 그 게임(스테이지 배경은 지금·다음 스테이지) 때만 받음. 새 공통 함수 `athleteLooks`·`drawAthleteFace`·`drawGameAthlete`(그림 받기 전 대체 그림용, 기존 `drawHero`는 그대로), 원클릭 배경은 `oneBg()`로 캔버스 CSS 배경(나갈 때 `destroy`에서 해제). 배구·비행기·카트·땅따먹기·디펜스는 v8 반영본이 더 최신이라 그대로 둠. 승부차기 골키퍼 3명은 시안 단계라 미반영.
 - **v9.2** — 시작하자마자 퀴즈 나오던 게임 수정(화면만): 비행기(shooter)·땅따먹기(land)는 1스테이지 **10초 플레이 후** 퀴즈(`lateQuiz`, 땅따먹기는 선 긋는 중이면 안전지대 돌아온 뒤), 리듬 챌린지는 시작 전 퀴즈 → **곡이 끝난 뒤 보너스 퀴즈**(맞히면 점수 ×1.2). 2스테이지부터의 스테이지 사이 퀴즈는 그대로.
 - **v9.1 (2026-12-07)** — 서버 주소를 선생님이 v9 `Code.gs`를 배포한 웹 앱(`…zrdSIaq…nbQ/exec`, 실제 학생 기록이 있는 시트)으로 변경. 예전 주소(`…wMj1gq…RafogRt6`)는 v9 없음·기록 거의 없음. 앞으로 서버는 이 배포에서 **새 버전**으로만 올릴 것(새 배포를 만들면 주소가 바뀜).
 - **v9 🧠 퀴즈 모드** — 하단 탭 '퀴즈' 추가(골든벨 생존·모둠 대항전, 테마 4개 120문제, 국기 SVG 30장), 순위 탭에 '퀴즈 명예의 전당'(주간·역대 × 우리 반·학년). **서버도 바뀜 → Apps Script 재배포 필요.** 문제·국기는 다른 계정 Claude가 만든 초안(선생님 검수 전).
