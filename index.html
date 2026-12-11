@@ -588,7 +588,10 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dist = (a, b, c, d) => Math.hypot(a - c, b - d);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const HAS_GAS = !!(CONFIG.apiUrl && /^https:\/\//.test(CONFIG.apiUrl));   // 서버 연결 여부 (false 면 데모 모드)
+// 🎪 체험 모드: 주소 뒤에 ?demo=1 → 서버에 연결하지 않고 가짜 서버(Mock)로 실행 (연수 QR용, 기록이 선생님 시트에 안 남음)
+const DEMO_URL = (() => { try { return new URLSearchParams(location.search).has('demo'); } catch (e) { return false; } })();
+const HAS_GAS = !DEMO_URL && !!(CONFIG.apiUrl && /^https:\/\//.test(CONFIG.apiUrl));   // 서버 연결 여부 (false 면 데모 모드)
+const TOK_KEY = DEMO_URL ? 'pe_tok_demo' : 'pe_tok';   // 체험 모드 로그인은 진짜 로그인과 따로 기억
 
 const S = { token: null, me: null, boot: null, state: null, muted: false, tab: 'main', teacherPw: null };
 
@@ -764,7 +767,7 @@ const Mock = (() => {
   const slots = cls => { const cr = studs.filter(s => s.cls === cls), per = Math.max(31, cr.length), b = Math.floor(per / 5), rm = per % 5; return TN.map((n, i) => { const m = cr.filter(s => s.picked && s.team === n); return { name: n, cap: b + (i >= 5 - rm ? 1 : 0), count: m.length, members: m.map(s => s.name) }; }); };
   // 데모: 1-1반 다른 학생 몇 명은 이미 골라 둠 (마감 표시 확인용)
   studs.filter(s => s.cls === '1-1' && s.no % 100 > 1).forEach((s, i) => { s.picked = true; s.team = i < 6 ? '2모둠' : TN[i % 5]; });
-  let open = Object.keys(games), notice = '데모 모드입니다. 실제 사용은 구글 앱스 스크립트로 배포하세요!', mode = '합계';
+  let open = Object.keys(games), notice = (typeof DEMO_URL !== 'undefined' && DEMO_URL) ? '🎪 체험 모드예요! 게임을 마음껏 해 보세요. 기록은 저장되지 않고, 새로고침하면 처음으로 돌아가요.' : '데모 모드입니다. 실제 사용은 구글 앱스 스크립트로 배포하세요!', mode = '합계';
   const events = {};
   const evDone = {}; const rooms = {}; const played = {};
   const mday = st => { const td = new Date().toDateString(); if (!st.daily || st.daily.d !== td) st.daily = { d: td, _tm: {}, _all: 0 }; return st.daily; };
@@ -11449,14 +11452,14 @@ async function doLogin() {
     const r = await api('login', no, pin);
     if (!r.ok) { if (r.blocked) { blockScreen(r.msg); SFX.no(); return; } toast(r.msg); SFX.no(); return; }
     S.token = r.token; S.me = r.me; S.boot = r.boot;
-    try { localStorage.setItem('pe_tok', r.token); } catch (e) { }
+    try { localStorage.setItem(TOK_KEY, r.token); } catch (e) { }
     SFX.up(); goLobby(); Quiz.ensure(8);
   } catch (e) { toast('서버 연결 실패: ' + (e && e.message || e)); }
   finally { $('#btnLogin').disabled = false; }
 }
 function logout() {
   S.token = null; S.me = null; Quiz.queue = [];
-  try { localStorage.removeItem('pe_tok'); } catch (e) { }
+  try { localStorage.removeItem(TOK_KEY); } catch (e) { }
   E.stop(); closeModal(); show('scrLogin');
 }
 async function teacherEnter() {
@@ -11472,7 +11475,7 @@ async function teacherEnter() {
 
 window.addEventListener('load', () => {
   E.init();
-  if (!HAS_GAS) { $('#demoHint').classList.remove('hide'); const t = document.createElement('div'); t.className = 'demoTag'; t.textContent = '데모 모드 (구글 미연결)'; document.body.appendChild(t); }
+  if (!HAS_GAS) { $('#demoHint').classList.remove('hide'); const t = document.createElement('div'); t.className = 'demoTag'; t.textContent = DEMO_URL ? '🎪 체험 모드 (기록 저장 안 됨)' : '데모 모드 (구글 미연결)'; document.body.appendChild(t); }
   $('#btnLogin').onclick = doLogin;
   $('#inPin').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
   $('#btnTeacher').onclick = teacherEnter;
@@ -11487,10 +11490,10 @@ window.addEventListener('load', () => {
   $('#tReload').onclick = () => TCH.load();
   $('#tTV').onclick = () => TCH.tv(true);
   // 자동 로그인 (같은 기기 재접속)
-  let tok = null; try { tok = localStorage.getItem('pe_tok'); } catch (e) { }
+  let tok = null; try { tok = localStorage.getItem(TOK_KEY); } catch (e) { }
   if (tok) {
     S.token = tok;
-    api('getState', tok).then(st => { if (st.dayBlocked) { blockScreen(st.blockMsg); return; } S.state = st; S.me = st.me; S.boot = st.boot; goLobby(); Quiz.ensure(8); toast(`👋 ${esc(st.me.name)}님으로 자동 로그인 — 본인이 아니면 🚪로 나가세요`, 4000); }).catch(() => { S.token = null; try { localStorage.removeItem('pe_tok'); } catch (e) { } });
+    api('getState', tok).then(st => { if (st.dayBlocked) { blockScreen(st.blockMsg); return; } S.state = st; S.me = st.me; S.boot = st.boot; goLobby(); Quiz.ensure(8); toast(`👋 ${esc(st.me.name)}님으로 자동 로그인 — 본인이 아니면 🚪로 나가세요`, 4000); }).catch(() => { S.token = null; try { localStorage.removeItem(TOK_KEY); } catch (e) { } });
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && E.game && !E.paused && !finishing && !Quiz.open && !$('#modal').classList.contains('on')) pauseMenu(); });
 });

@@ -40,6 +40,7 @@
 - v8 그림 도구: `SPR`(게임별 3D 그림 묶음), `emo(ch,s)`/`drawEmo(g,ch,x,y,s,rot)`(크기 단계 캐시 — 화면에 그릴 크기는 `s*1.35`), `ico()`/`icoText()`(DOM 아이콘).
 - 디자인 범위: 로그인·로비는 `.stk` 안에서만 색이 바뀜. 창(`#modal`,`#quizModal`)은 늘 `.stk`. 게임 화면 버튼은 `#gameUI .btn`, 점수 띠는 `#hudT`.
 - 구글 밖에서 열면 `Mock`(데모용 가짜 서버)이 돕니다. `CONFIG.apiUrl`을 비우면 데모 모드.
+- **🎪 체험 모드 (v11.2)**: 학생 주소 뒤에 `?demo=1`을 붙이면 `apiUrl`은 그대로 두고 `Mock`으로 돕니다(`DEMO_URL`). 연수 QR용 — 기록이 시트에 안 남고, 로그인 기억도 `pe_tok_demo`로 따로라 진짜 로그인과 안 섞임.
 
 | id | 게임 | 종류 | id | 게임 | 종류 |
 |---|---|---|---|---|---|
@@ -90,6 +91,8 @@ node --check /tmp/idx.js && cp Code.gs /tmp/Code.js && node --check /tmp/Code.js
 - 3D 이모지 그림은 Microsoft Fluent Emoji(MIT 라이선스). 라이선스 문구가 `index.html`의 v8 `<style>` 맨 위에 있으니 지우지 마세요.
 
 ## 6. 버전 기록
+
+- **v11.2 🎪 체험 모드** (화면만, 서버 그대로) — `https://dbgusgh1.github.io/pe-quiz-arena/?demo=1` → 가짜 서버로 실행, 화면 아래 '체험 모드 (기록 저장 안 됨)' 표시. 다른 학교 선생님께 보여 줄 때 이 주소로 QR을 만들 것(진짜 주소를 주면 다른 학교 학번이 우리 학생 계정과 겹침).
 
 - **v7 (헬시 로드: 진화 10단계·퇴화·버그 수정)** — 화면(`index.html`)은 v7 + GitHub Pages 연결 방식. 서버(`Code.gs`)는 v7 + API 연결부(`doGet`/`doPost`/`apiTable_`).
 - **v11.1 (2026-12-08)** — 선생님이 v11을 **새 배포**로 올려 서버 주소가 `…zERPfwkx…DKRTtw/exec`로 바뀜(같은 시트·같은 기록). 화면 `CONFIG.apiUrl`도 이 주소로 변경. 예전 `…zrdSIaq…nbQ`는 v11 없음.
